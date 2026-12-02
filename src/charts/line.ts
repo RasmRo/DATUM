@@ -63,7 +63,10 @@ export function layoutLine(ctx: Ctx, area: Box): void {
         const h = y(j ? cum[j - 1][i] : 0) - y(cum[j][i]);
         if (typeof v !== 'number' || h < fs * 1.3) return;
         const text = percent ? formatPercent(v / (sums[i] || 1), theme, spec.labels?.decimals ?? 0) : fmt(ctx, v);
-        label(ctx, text, x, y(cum[j][i]) + h / 2, { color: contrastText(colors[j], theme.font.color) });
+        // Edge labels align inwards so they stay on their area.
+        const align = i === 0 ? 'l' : i === xs.length - 1 ? 'r' : 'c';
+        const nudge = align === 'l' ? fs * 0.2 : align === 'r' ? -fs * 0.2 : 0;
+        label(ctx, text, x + nudge, y(cum[j][i]) + h / 2, { align, color: contrastText(colors[j], theme.font.color) });
       });
     });
   } else {
