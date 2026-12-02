@@ -152,6 +152,7 @@ textarea.json {
   width: 100%; min-height: 260px; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px;
   font: 12px/1.5 ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace; resize: vertical;
 }
-.footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px; background: #fff; border-top: 1px solid var(--line); }
+.footer { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 14px; background: #fff; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.footer .primary { flex: 1; width: auto; }
 #status { position: fixed; bottom: 57px; left: 0; right: 0; padding: 4px 14px; font-size: 12px; color: var(--muted); background: #fff; pointer-events: none; }
 #status:empty { display: none; }
