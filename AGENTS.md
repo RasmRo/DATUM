@@ -19,6 +19,7 @@ Use the MCP tools if they're available (server: `datum mcp`). Otherwise run the 
 | Check the result visually    | `datum_preview`     | `datum preview deck.pptx <id> -o chart.svg`    |
 | Spec format                  | (in `datum_set_chart` schema) | `datum schema`                       |
 | Edit everything at once      |                     | `datum export deck.pptx -o deck.json`, edit, `datum apply deck.pptx deck.json` |
+| Live Excel links (per user)  |                     | `datum install` / `datum status` / `datum uninstall` (DATUM Desktop) |
 
 ## Rules
 
@@ -27,7 +28,7 @@ Use the MCP tools if they're available (server: `datum mcp`). Otherwise run the 
 3. **Use theme colours.** Prefer `accent1…accentN`, `positive`, `negative`, `total` over hex codes so corporate themes keep working.
 4. **Data shape:** `values` has exactly one entry per category. Use `null` for gaps. Waterfall: first value is the start, the rest are deltas, `"="` is a total.
 5. **Decorations** reference 0-based category indices: `{"type": "cagr", "from": 0, "to": 4}`.
-6. **Linked data:** if a chart has `data.source`, change the Excel/CSV file and run refresh instead of editing values by hand. `data.name` is a named range in the workbook (DATUM uses `DATUM_<id>`).
+6. **Linked data:** if a chart has `data.source`, change the Excel/CSV file and run refresh instead of editing values by hand. `data.name` is a named range in the workbook (DATUM uses `DATUM_<id>`). With DATUM Desktop running, open decks pick up a saved workbook by themselves; `data.auto: false` makes a chart wait for the user's Update instead.
 7. **Formatting is data too:** titles (`title`, `subtitle`, `note`), number format (`labels.scale: "millions"`, `labels.suffix: "m"`, `labels.negative: "parentheses"`), axes (`axis: {value, gridlines, categories, line, min, max}`), `legend` and single-bar colours (`series[i].pointColors`) are all spec fields.
 8. **Errors list every problem with its path** (e.g. `series[1].values has 4 values, expected 5`). Fix them all and retry.
 9. The deck must be **closed in PowerPoint** while you write to it.

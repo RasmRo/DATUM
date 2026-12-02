@@ -15,15 +15,46 @@ No programming is needed for anything in this guide.
 
 ## Install
 
-Ask your IT team to add DATUM for you. They upload one file in the Microsoft 365 admin center, and DATUM then appears in PowerPoint and Excel on Windows, Mac and the web.
+DATUM has two parts: the **DATUM add-in** inside PowerPoint and Excel, and **DATUM Desktop**, a small helper on your computer that connects the two, so charts follow Excel as you type. The installer sets up both for your user account. You don't need admin rights, and nothing is installed outside your user folder.
 
-To install it yourself, open the DATUM install page ([rasmro.github.io/DATUM](https://rasmro.github.io/DATUM/) for the public build, or your company's own link), download the add-in file and follow the steps for your computer.
+### Windows
 
-Once installed, DATUM is under **Home › DATUM › Charts** in PowerPoint (and in Excel).
+1. Open **PowerShell** (Start menu, type *PowerShell*), paste this line and press <kbd>Enter</kbd>:
+
+   ```powershell
+   irm https://rasmro.github.io/DATUM/install.ps1 | iex
+   ```
+
+   Or download [datum-desktop.zip](https://rasmro.github.io/DATUM/datum-desktop.zip), unzip it and double-click **install.cmd**. If Windows warns about an unknown publisher, click **More info › Run anyway**.
+2. Windows asks whether to install a certificate for *DATUM Desktop localhost*. Click **Yes**: Office uses it to open DATUM from your own computer.
+3. Restart PowerPoint and Excel. **DATUM** is on the **Home** tab.
+
+### Mac
+
+1. Open PowerPoint and Excel once, then quit them. macOS creates their add-in folders the first time they run.
+2. Open **Terminal** (<kbd>Cmd</kbd>+<kbd>Space</kbd>, type *Terminal*), paste this line and press <kbd>Enter</kbd>:
+
+   ```bash
+   curl -fsSL https://rasmro.github.io/DATUM/install.sh | bash
+   ```
+
+3. Enter your Mac password when asked; this trusts the DATUM certificate. If macOS asks whether Terminal may access data from other apps, click **Allow**; this is how DATUM adds itself to PowerPoint and Excel.
+4. Open PowerPoint. The first time, choose **Home › Add-ins** and pick **DATUM** under *Developer Add-ins*. After that, **DATUM** is on the **Home** tab. Do the same once in Excel.
+
+Use your company's install link instead of `rasmro.github.io/DATUM` if it has its own build (for example with the company theme).
+
+### Without installing anything
+
+In **PowerPoint on the web**, or if your IT team adds DATUM for everyone (they upload one file in the Microsoft 365 admin center), DATUM works without DATUM Desktop. Download the add-in file from the [install page](https://rasmro.github.io/DATUM/) and, in PowerPoint on the web, choose **Home › Add-ins › More add-ins › My add-ins › Upload my add-in**. Charts can still be linked to Excel, but they update when you click **Update** rather than as you type (see [Without DATUM Desktop](#without-datum-desktop)).
+
+### Checking and removing
+
+- To check that DATUM Desktop is running, open [https://localhost:32886](https://localhost:32886) in your browser. The page says *DATUM Desktop is running*. It starts by itself when you sign in.
+- To remove DATUM: on Windows, run **uninstall.cmd** in `%LOCALAPPDATA%\DATUM`. On a Mac, run `bash ~/Library/Application\ Support/DATUM/uninstall.sh` in Terminal. Both remove the add-in, the certificate and the startup entry. Your presentations and charts are not affected.
 
 ## Your first chart
 
-<img src="images/guide-home.png" alt="The DATUM pane: chart gallery and paste box" width="300" align="right">
+<img src="images/guide-home.png" alt="The DATUM pane: chart gallery, paste box and the data links of this presentation" width="300" align="right">
 
 1. Open the DATUM pane: **Home › DATUM › Charts**.
 2. Pick a chart type. DATUM shows a sample chart with sample numbers.
@@ -92,39 +123,54 @@ Clicking a line or an area changes the colour of the whole series.
 
 ## Working with Excel
 
-DATUM keeps charts and Excel in sync in both directions. Pick whichever way fits how you work.
+With DATUM Desktop, a linked chart follows its Excel cells: type a number in Excel and the chart in PowerPoint changes. When the workbook isn't open, DATUM reads the saved file, so saving the workbook is enough. Pick whichever way of starting fits how you work.
 
-### A. Start in Excel
+### A. Start in Excel: Send to PowerPoint
 
 <img src="images/guide-excel.png" alt="DATUM in Excel" width="300" align="right">
 
 1. Save your workbook (DATUM needs its file name).
-2. In Excel, open **Home › DATUM › Charts** and select your data: categories in the first row, one series per row.
-3. Pick a chart type and click **Copy chart for PowerPoint**.
-4. In PowerPoint, open DATUM, click **Paste from Excel** and press <kbd>Ctrl</kbd>+<kbd>V</kbd>. Then click **Insert chart**.
+2. In Excel, open **Home › DATUM** and select your data: categories in the first row, one series per row.
+3. Pick a chart type and click **Send to PowerPoint**.
 
-The chart is now linked to those cells. DATUM gives them a name in Excel (e.g. `DATUM_c_75b71f`), so the link still works when you insert rows or columns. The Excel pane lists all linked cell blocks; **Select** jumps to one.
+The chart appears on the slide you are working on (DATUM must be open in PowerPoint). It stays linked to those cells. DATUM gives them a name in Excel (e.g. `DATUM_c_75b71f`), so the link still works when you insert rows or columns. The Excel pane lists all linked cell blocks; **Select** jumps to one.
 
 <br clear="right">
 
-### B. Start in PowerPoint
+### B. Start in PowerPoint: Edit in Excel
 
 1. Select the chart and open the **Data** tab.
-2. Click **Export to Excel…** and save the workbook. The chart is now linked to it.
-3. Open that workbook in Excel and change the numbers.
+2. Click **Edit in Excel**. DATUM saves the numbers as a workbook next to your presentation, links the chart to it and opens it in Excel.
+3. Change the numbers in Excel. The chart follows.
 
 ### C. Link a workbook you already have
 
 In the **Data** tab, click **Link Excel file…**, choose the workbook, then choose a named range or a sheet and cell range.
 
-### Updating after a change in Excel
+### Live or on request
 
-1. In Excel, change the numbers and **save** the workbook (<kbd>Ctrl</kbd>+<kbd>S</kbd>).
-2. In PowerPoint, select the chart, click **Update from Excel**, then **Update chart**.
+Every linked chart shows a coloured dot:
 
-To update every linked chart in the presentation at once, deselect all charts. The DATUM start page lists them; click **Update all**.
+| Dot | Meaning |
+| --- | --- |
+| Green | Live: the workbook is open in Excel and the chart follows it as you type. |
+| Blue | From the saved workbook: the chart updates whenever the workbook is saved. |
+| Orange | New numbers are waiting, because automatic updates are off for this chart. Click **Update**. |
+| Red | The workbook wasn't found (moved or renamed). Click **Link Excel file…** to choose it again. |
 
-Depending on your Office version, DATUM may ask you to pick the workbook again the first time you update. It remembers the choice where Office allows it.
+Automatic updates are on by default. To check new numbers before they reach the slide, turn off **Update automatically** in the chart's **Data** tab (or **Auto** in the list below). New numbers then wait until you click **Update**.
+
+With no chart selected, the DATUM start page lists every linked chart in the presentation, with buttons to update it, open its workbook (**Open**) or jump to it (**Show**).
+
+Links keep working while the DATUM pane is closed: once a presentation or workbook has linked charts, PowerPoint and Excel load DATUM in the background whenever you open it.
+
+### Without DATUM Desktop
+
+In PowerPoint on the web, or with the add-in file alone, Excel and PowerPoint can't talk to each other directly:
+
+- In Excel, **Copy chart for PowerPoint** takes the place of Send to PowerPoint. In PowerPoint, click **Paste from Excel** in DATUM and press <kbd>Ctrl</kbd>+<kbd>V</kbd>.
+- To update, save the workbook in Excel, then select the chart in PowerPoint and click **Update from Excel**. DATUM may ask you to pick the workbook. With no chart selected, **Update all** updates every linked chart.
+- **Export to Excel…** takes the place of Edit in Excel.
 
 ### Copying numbers into Excel
 
@@ -151,14 +197,29 @@ Yes. Charts are normal PowerPoint shapes, so they look the same everywhere, incl
 **Can I change a chart by hand, like recolouring a shape?**
 You can, but DATUM redraws the chart from its data the next time you click **Update chart**, and hand edits are lost. Use the **Format** tab instead. Don't ungroup a chart: an ungrouped chart is no longer editable in DATUM.
 
-**Why does the slide flicker when I update a chart?**
-PowerPoint only lets add-ins draw this kind of chart by replacing the slide with an identical copy. Your slide content and notes are kept. Undo (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) works, but it treats the update as a slide change.
+**Does updating a chart change the rest of my slide?**
+No. DATUM redraws only the chart, in the same place and stacking order, and keeps any size or position you gave it. Pie and area charts are the exception: PowerPoint's add-in interface can't draw their curved shapes directly, so DATUM updates them by replacing the slide with an identical copy (content and notes are kept).
 
 **Is my data sent anywhere?**
-No. DATUM runs entirely inside PowerPoint and Excel on your computer. It has no server, no account and no tracking.
+No. DATUM runs inside PowerPoint and Excel on your computer. DATUM Desktop accepts connections only from your own computer, and only from DATUM's own pages. The installer downloads DATUM and Node.js (which runs DATUM Desktop) once. There is no account and no tracking.
 
 **The workbook is on OneDrive or SharePoint. Can I link it?**
-Yes, if the file is synced to your computer (the OneDrive app does this). Choose the synced copy when DATUM asks for the file.
+Yes. DATUM Desktop finds the copy that the OneDrive app syncs to your computer, so the link also works for colleagues who sync the same library.
+
+**Does DATUM Desktop need to run all the time?**
+It starts by itself when you sign in and uses almost no memory or processor time. If it isn't running, DATUM still works, but linked charts update only when you click **Update from Excel**.
+
+**What does the installer change on my computer?**
+It adds a folder (`%LOCALAPPDATA%\DATUM` on Windows, `~/Library/Application Support/DATUM` on a Mac), a certificate for `localhost` that only your user account trusts, the DATUM add-in in PowerPoint and Excel, and a startup entry. The uninstaller removes all of it.
+
+**DATUM doesn't appear in PowerPoint, or its pane shows an error.**
+1. Open [https://localhost:32886](https://localhost:32886) in your browser. If the page doesn't say *DATUM Desktop is running*, run the installer again. It is safe to run it more than once.
+2. Quit PowerPoint and Excel completely and start them again.
+3. On a Mac, the first time, choose DATUM under **Home › Add-ins › Developer Add-ins**.
+4. On Windows, if DATUM still doesn't show, quit Office, delete the contents of `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef`, then start PowerPoint again. This clears Office's add-in cache.
+
+**macOS asks whether "node" may access a folder.**
+DATUM Desktop runs on Node.js. It reads the workbooks your charts are linked to, so macOS asks once per protected folder (Documents, Desktop, OneDrive). Click **Allow**.
 
 **Which chart for what?**
 

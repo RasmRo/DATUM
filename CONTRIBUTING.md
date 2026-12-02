@@ -24,7 +24,9 @@ src/data     CSV/TSV/clipboard parsing, .xlsx reader and writer, data links
 src/node     file-based operations shared by CLI and MCP
 src/cli      `datum` command
 src/mcp      MCP server (stdio)
-src/addin    task pane (PowerPoint and Excel), install page, manifest, assets
+src/addin    task pane (PowerPoint and Excel), native drawing, live links, install page, manifest
+src/desktop  DATUM Desktop: localhost HTTPS server, link hub, certificate, per-user install
+scripts      build (incl. the desktop package) and the Windows/macOS installers in scripts/desktop
 examples     sample specs (used by docs, tests and the add-in gallery)
 themes       theme files
 ```
@@ -43,7 +45,7 @@ To add a chart type: write `src/charts/<type>.ts`, register it in `src/charts/in
 
 Subject line: `[Tag] Imperative summary`, at most 72 characters. Tags:
 
-`[Core]` `[Charts]` `[PPTX]` `[Data]` `[CLI]` `[MCP]` `[Add-in]` `[Docs]` `[CI]` `[Fix]` `[Test]` `[Refactor]` `[Security]` `[Setup]` `[Release]`
+`[Core]` `[Charts]` `[PPTX]` `[Data]` `[CLI]` `[MCP]` `[Add-in]` `[Desktop]` `[Install]` `[Docs]` `[CI]` `[Fix]` `[Test]` `[Refactor]` `[Security]` `[Setup]` `[Release]`
 
 Add a body for anything non-trivial: what changed and why.
 
