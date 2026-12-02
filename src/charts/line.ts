@@ -1,0 +1,96 @@
+/**
+ * Line charts and stacked / 100% area charts.
+ */
+import { formatPercent } from '../core/format.ts';
+import { contrastText } from '../core/theme.ts';
+import {
+  type Box,
+  type Ctx,
+  categoryLabels,
+  decorations,
+  decorationSpace,
+  fmt,
+  label,
+  legend,
+  seriesColors,
+  valueAxis,
+  yScale,
+} from './common.ts';
+
+/**
+ * Lays out a line chart or an area chart (`spec.type === 'area'`).
+ *
+ * Args:
+ *   ctx: Layout context; nodes are appended to `ctx.nodes`.
+ *   area: Chart area in points.
+ */
+export function layoutLine(ctx: Ctx, area: Box): void {
+  const { spec, theme, fs } = ctx;
+  const series = spec.series ?? [];
+  const cats = spec.categories ?? [];
+  const colors = seriesColors(ctx);
+  const isArea = spec.type === 'area';
+  const percent = isArea && spec.variant === 'percent';
+  const num = (v: unknown) => (typeof v === 'number' ? v : 0);
+
+  // For areas, stack the series: cum[j][i] is the top of series j at category i.
+  const sums = cats.map((_, i) => series.reduce((s, se) => s + num(se.values[i]), 0));
+  const cum: number[][] = [];
+  if (isArea) {
+    series.forEach((s, j) =>
+      cum.push(cats.map((_, i) => (j ? cum[j - 1][i] : 0) + num(s.values[i]) / (percent && sums[i] ? sums[i] : 1))),
+    );
+  }
+  const vals = isArea ? cum.flat() : series.flatMap((s) => s.values.filter((v): v is number => typeof v === 'number'));
+  const [min, max] = percent ? [0, 1] : [Math.min(0, ...vals), Math.max(0, ...vals)];
+
+  const plot = legend(ctx, area, series.map((s, i) => ({ name: s.name, color: colors[i] })));
+  const top = decorationSpace(ctx) + fs * 1.6;
+  plot.y += top;
+  plot.h -= top + fs * 1.8;
+  const y = spec.axis ? valueAxis(ctx, plot, min, max, percent) : yScale(min, max, plot);
+  const band = plot.w / cats.length;
+  const xs = cats.map((_, i) => plot.x + band * (i + 0.5));
+
+  if (isArea) {
+    series.forEach((s, j) => {
+      const upper = xs.map((x, i): [number, number] => [x, y(cum[j][i])]);
+      const lower = xs.map((x, i): [number, number] => [x, y(j ? cum[j - 1][i] : 0)]).reverse();
+      ctx.nodes.push({ kind: 'path', points: [...upper, ...lower], closed: true, fill: colors[j] });
+      if (!spec.labels?.values) return;
+      xs.forEach((x, i) => {
+        const v = s.values[i];
+        const h = y(j ? cum[j - 1][i] : 0) - y(cum[j][i]);
+        if (typeof v !== 'number' || h < fs * 1.3) return;
+        const text = percent ? formatPercent(v / (sums[i] || 1), theme, spec.labels?.decimals ?? 0) : fmt(ctx, v);
+        label(ctx, text, x, y(cum[j][i]) + h / 2, { color: contrastText(colors[j], theme.font.color) });
+      });
+    });
+  } else {
+    series.forEach((s, j) => {
+      // Split at nulls so gaps stay visible.
+      let run: Array<[number, number]> = [];
+      const flush = () => {
+        if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: colors[j], width: theme.chart.lineWidth });
+        run = [];
+      };
+      s.values.forEach((v, i) => (typeof v === 'number' ? run.push([xs[i], y(v)]) : flush()));
+      flush();
+      s.values.forEach((v, i) => {
+        if (typeof v !== 'number') return;
+        const m = theme.chart.marker;
+        if (m > 0) ctx.nodes.push({ kind: 'ellipse', x: xs[i] - m / 2, y: y(v) - m / 2, w: m, h: m, fill: colors[j] });
+        if (spec.labels?.values) label(ctx, fmt(ctx, v), xs[i], y(v) - Math.max(m, 2) / 2 - fs * 0.15, { valign: 'b' });
+      });
+    });
+  }
+
+  const base = y(Math.max(min, 0));
+  ctx.nodes.push({ kind: 'line', x1: plot.x, y1: base, x2: plot.x + plot.w, y2: base, stroke: theme.colors.axis, width: theme.chart.axisWidth });
+  categoryLabels(ctx, xs, band, plot.y + plot.h + fs * 0.4);
+
+  const ref = isArea && !percent ? sums : series[0].values.map(num);
+  const lift = !isArea && spec.labels?.values ? fs * 1.5 : 0;
+  const tops = xs.map((_, i) => y(isArea ? cum[cum.length - 1][i] : Math.max(...series.map((s) => num(s.values[i])))) - lift);
+  decorations(ctx, plot, xs, tops, ref, y);
+}

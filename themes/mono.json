@@ -1,0 +1,15 @@
+{
+  "name": "Monochrome",
+  "font": { "family": "Arial", "size": 10, "color": "#111111" },
+  "palette": ["#111111", "#555555", "#8A8A8A", "#BDBDBD", "#E0E0E0"],
+  "colors": {
+    "positive": "#3A7D44",
+    "negative": "#B23A3A",
+    "total": "#111111",
+    "axis": "#999999",
+    "grid": "#EEEEEE",
+    "muted": "#777777",
+    "background": "#FFFFFF"
+  },
+  "number": { "decimals": 1, "thousands": ".", "decimal": "," }
+}

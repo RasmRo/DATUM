@@ -1,0 +1,11 @@
+{
+  "type": "bar",
+  "variant": "stacked",
+  "categories": ["2021", "2022", "2023", "2024", "2025"],
+  "series": [
+    { "name": "Hardware", "values": [42, 48, 51, 57, 63] },
+    { "name": "Software", "values": [18, 24, 31, 38, 46] },
+    { "name": "Services", "values": [9, 11, 14, 16, 21] }
+  ],
+  "decorations": [{ "type": "cagr", "from": 0, "to": 4 }]
+}

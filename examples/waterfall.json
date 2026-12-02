@@ -1,0 +1,6 @@
+{
+  "type": "waterfall",
+  "categories": ["EBIT 2024", "Price", "Volume", "Mix", "Costs", "FX", "EBIT 2025"],
+  "series": [{ "name": "EBIT", "values": [120, 18, 9, -4, -15, -3, "="] }],
+  "labels": { "suffix": "m" }
+}

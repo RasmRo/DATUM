@@ -1,0 +1,10 @@
+{
+  "type": "area",
+  "variant": "percent",
+  "categories": ["2020", "2021", "2022", "2023", "2024", "2025"],
+  "series": [
+    { "name": "Mobile", "values": [38, 45, 52, 58, 63, 67] },
+    { "name": "Desktop", "values": [52, 46, 40, 35, 31, 28] },
+    { "name": "Other", "values": [10, 9, 8, 7, 6, 5] }
+  ]
+}

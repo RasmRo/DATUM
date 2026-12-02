@@ -1,0 +1,10 @@
+{
+  "type": "bar",
+  "variant": "percent",
+  "categories": ["DACH", "Nordics", "Benelux", "UK"],
+  "series": [
+    { "name": "Online", "values": [55, 72, 61, 68] },
+    { "name": "Retail", "values": [30, 18, 27, 22] },
+    { "name": "Partner", "values": [15, 10, 12, 10] }
+  ]
+}

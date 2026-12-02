@@ -1,0 +1,11 @@
+{
+  "type": "line",
+  "categories": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"],
+  "series": [
+    { "name": "Revenue", "values": [12.4, 13.1, 14.8, 15.2, 16.9, 18.3] },
+    { "name": "Cost", "values": [9.8, 10.2, 10.9, 11.0, 11.6, 12.1] }
+  ],
+  "labels": { "decimals": 1 },
+  "axis": true,
+  "decorations": [{ "type": "difference", "from": 0, "to": 5 }]
+}

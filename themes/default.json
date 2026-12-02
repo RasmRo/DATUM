@@ -1,0 +1,23 @@
+{
+  "name": "DATUM Default",
+  "font": { "family": "Aptos", "size": 10, "color": "#1F2328" },
+  "palette": ["#0F2B46", "#2E6DA4", "#7FB2E5", "#C9DDF2", "#5B6770", "#A3ACB4"],
+  "colors": {
+    "positive": "#2E9E6B",
+    "negative": "#D64545",
+    "total": "#0F2B46",
+    "axis": "#8C959D",
+    "grid": "#E3E7EB",
+    "muted": "#6B7680",
+    "background": "#FFFFFF"
+  },
+  "chart": {
+    "gap": 0.4,
+    "mekkoGap": 2,
+    "lineWidth": 2,
+    "marker": 5,
+    "axisWidth": 0.75,
+    "barRadius": 2
+  },
+  "number": { "decimals": 0, "thousands": ",", "decimal": "." }
+}

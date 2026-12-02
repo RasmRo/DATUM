@@ -1,0 +1,10 @@
+{
+  "type": "gantt",
+  "tasks": [
+    { "name": "Discovery", "start": "2026-01-05", "end": "2026-02-13" },
+    { "name": "Design", "start": "2026-02-02", "end": "2026-03-27", "color": "accent2" },
+    { "name": "Build", "start": "2026-03-16", "end": "2026-06-26", "color": "accent2" },
+    { "name": "Pilot", "start": "2026-06-15", "end": "2026-07-31", "color": "accent3" },
+    { "name": "Go-live", "start": "2026-08-03", "color": "negative", "note": "Board approval" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "type": "mekko",
+  "categories": ["Europe", "Americas", "APAC", "Africa"],
+  "series": [
+    { "name": "Leader", "values": [420, 610, 380, 60] },
+    { "name": "Challenger", "values": [260, 300, 290, 40] },
+    { "name": "Others", "values": [180, 240, 330, 70] }
+  ]
+}
