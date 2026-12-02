@@ -11,19 +11,18 @@
   <ProviderName>DATUM contributors</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="DATUM"/>
-  <Description DefaultValue="Data-driven charts for PowerPoint: stacked, waterfall, Mekko, Gantt and more, with Excel data and corporate themes."/>
+  <Description DefaultValue="Data-driven charts for PowerPoint: stacked, waterfall, Mekko, pie, Gantt and more, linked to Excel and styled with corporate themes."/>
   <IconUrl DefaultValue="{BASE}assets/icon-32.png"/>
   <HighResolutionIconUrl DefaultValue="{BASE}assets/icon-64.png"/>
   <SupportUrl DefaultValue="https://github.com/RasmRo/DATUM"/>
   <AppDomains/>
+  <!-- PowerPoint draws the charts; Excel hands linked data over. API versions
+       are checked at runtime (PowerPointApi 1.8, ExcelApi 1.4), because a
+       manifest-level requirement would hide the add-in in one of the two. -->
   <Hosts>
     <Host Name="Presentation"/>
+    <Host Name="Workbook"/>
   </Hosts>
-  <Requirements>
-    <Sets DefaultMinVersion="1.1">
-      <Set Name="PowerPointApi" MinVersion="1.8"/>
-    </Sets>
-  </Requirements>
   <DefaultSettings>
     <SourceLocation DefaultValue="{BASE}taskpane.html"/>
   </DefaultSettings>
@@ -31,6 +30,39 @@
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
     <Hosts>
       <Host xsi:type="Presentation">
+        <DesktopFormFactor>
+          <FunctionFile resid="Taskpane.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="Datum.Group">
+                <Label resid="Group.Label"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16"/>
+                  <bt:Image size="32" resid="Icon.32"/>
+                  <bt:Image size="80" resid="Icon.80"/>
+                </Icon>
+                <Control xsi:type="Button" id="Datum.Open">
+                  <Label resid="Open.Label"/>
+                  <Supertip>
+                    <Title resid="Open.Label"/>
+                    <Description resid="Open.Tip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon.16"/>
+                    <bt:Image size="32" resid="Icon.32"/>
+                    <bt:Image size="80" resid="Icon.80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>DatumPane</TaskpaneId>
+                    <SourceLocation resid="Taskpane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+      <Host xsi:type="Workbook">
         <DesktopFormFactor>
           <FunctionFile resid="Taskpane.Url"/>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
@@ -78,7 +110,7 @@
         <bt:String id="Open.Label" DefaultValue="Charts"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="Open.Tip" DefaultValue="Insert and edit data-driven charts."/>
+        <bt:String id="Open.Tip" DefaultValue="Insert and edit data-driven charts. In Excel: turn the selected cells into a chart linked to PowerPoint."/>
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

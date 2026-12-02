@@ -183,9 +183,11 @@ export type VAlign = 't' | 'm' | 'b';
 /** Line end decoration. */
 export type LineEnd = 'none' | 'arrow';
 
-/** Identifies the data point a shape belongs to (series and value index). */
+/** Identifies the data point a shape belongs to. */
 export interface PointRef {
+  /** Series index. */
   s: number;
+  /** Value index, or -1 for a shape standing for the whole series (line, area). */
   p: number;
 }
 

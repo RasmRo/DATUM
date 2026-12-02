@@ -5,9 +5,11 @@
 import area from '../../examples/area.json' with { type: 'json' };
 import clustered from '../../examples/clustered.json' with { type: 'json' };
 import gantt from '../../examples/gantt.json' with { type: 'json' };
+import horizontal from '../../examples/horizontal.json' with { type: 'json' };
 import line from '../../examples/line.json' with { type: 'json' };
 import mekko from '../../examples/mekko.json' with { type: 'json' };
 import percent from '../../examples/percent.json' with { type: 'json' };
+import pie from '../../examples/pie.json' with { type: 'json' };
 import stacked from '../../examples/stacked.json' with { type: 'json' };
 import waterfall from '../../examples/waterfall.json' with { type: 'json' };
 import type { ChartSpec } from '../core/types.ts';
@@ -40,6 +42,11 @@ export const PRESETS: Preset[] = [
     icon: svg('<rect x="3" y="2" width="7" height="20" opacity=".45"/><rect x="3" y="10" width="7" height="12"/><rect x="13" y="2" width="7" height="20" opacity=".45"/><rect x="13" y="7" width="7" height="15"/><rect x="23" y="2" width="7" height="20" opacity=".45"/><rect x="23" y="13" width="7" height="9"/>'),
   },
   {
+    label: 'Bar',
+    spec: horizontal as ChartSpec,
+    icon: svg('<rect x="2" y="2" width="26" height="5"/><rect x="2" y="9.5" width="19" height="5" opacity=".7"/><rect x="2" y="17" width="11" height="5" opacity=".45"/>'),
+  },
+  {
     label: 'Waterfall',
     spec: waterfall as ChartSpec,
     icon: svg('<rect x="2" y="8" width="5" height="14"/><rect x="9" y="4" width="5" height="4" opacity=".55"/><rect x="16" y="4" width="5" height="7" opacity=".3"/><rect x="23" y="11" width="5" height="11"/>'),
@@ -53,6 +60,11 @@ export const PRESETS: Preset[] = [
     label: 'Area',
     spec: area as ChartSpec,
     icon: svg('<polygon points="3,22 3,14 12,11 21,8 29,5 29,22"/><polygon points="3,14 12,11 21,8 29,5 29,2 3,2" opacity=".35"/>'),
+  },
+  {
+    label: 'Pie',
+    spec: pie as ChartSpec,
+    icon: svg('<path d="M16 2a10 10 0 1 1-9.5 6.9L16 12z" opacity=".9"/><path d="M16 2v10L6.5 8.9A10 10 0 0 1 16 2z" opacity=".45"/>'),
   },
   {
     label: 'Mekko',

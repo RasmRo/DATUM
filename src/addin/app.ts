@@ -1,21 +1,29 @@
 /**
- * DATUM task pane: insert gallery, live preview, datasheet, style controls,
- * raw JSON and theme management.
+ * DATUM task pane.
  *
- * Inside PowerPoint it edits charts on the slide. Opened in a plain browser
- * it runs as a playground that downloads a .pptx.
+ * - In PowerPoint: insert gallery, paste from Excel, live preview with
+ *   click-to-colour, datasheet with Excel link, Format tab, themes.
+ * - In Excel: turn the selected range into a linked chart for PowerPoint.
+ * - In a plain browser: a playground that downloads a .pptx.
  */
 import { layout } from '../charts/index.ts';
 import { normalizeSpec, SpecError } from '../core/spec.ts';
 import { DEFAULT_THEME, mergeTheme, resolveColor } from '../core/theme.ts';
-import type { ChartSpec, DeepPartial, Decoration, Theme, Variant } from '../core/types.ts';
+import type { ChartSpec, DeepPartial, PointRef, Theme } from '../core/types.ts';
 import { Deck } from '../pptx/deck.ts';
 import { toSvg } from '../render/svg.ts';
-import { h, renderGrid } from './grid.ts';
-import { deckTheme, officeReady, onSelectionChange, rerenderAll, saveDeckTheme, selectedChart, writeChart } from './office.ts';
+import { excelPane, excelReady } from './excel.ts';
+import { baseName } from './files.ts';
+import { formatControls, pointEditor } from './format.ts';
+import { renderGrid } from './grid.ts';
+import { linkBar, loadSources, pasteBox } from './link.ts';
+import { deckCharts, deckTheme, officeReady, onSelectionChange, rewriteCharts, saveDeckTheme, selectedChart, writeChart } from './office.ts';
 import { PRESETS } from './presets.ts';
+import { ago, button, cap, download, h } from './ui.ts';
 
-type Tab = 'data' | 'style' | 'json';
+type Tab = 'data' | 'format' | 'json';
+
+const HELP = 'https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md';
 
 const state = {
   spec: null as ChartSpec | null,
@@ -36,10 +44,15 @@ const dirty = () => state.spec !== null && JSON.stringify(state.spec) !== state.
 /** Boots the pane once Office (or the plain browser) is ready. */
 async function init(): Promise<void> {
   if (typeof Office !== 'undefined') await Office.onReady();
-  state.office = officeReady();
   state.company = await fetch('theme.json')
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({}));
+  if (excelReady()) {
+    $('theme-btn').hidden = true;
+    document.documentElement.style.setProperty('--accent', resolveColor(mergeTheme(DEFAULT_THEME, state.company), 'accent1'));
+    return excelPane($('main'), state.company, status);
+  }
+  state.office = officeReady();
   const stored = state.office ? await deckTheme() : {};
   state.deckHasTheme = Object.keys(stored).length > 0;
   state.theme = state.deckHasTheme ? stored : state.company;
@@ -47,7 +60,7 @@ async function init(): Promise<void> {
     onSelectionChange(() => void syncSelection());
     await syncSelection();
   } else if (typeof Office !== 'undefined' && Office.context?.host) {
-    status('This PowerPoint version is too old for DATUM (needs Microsoft 365, 2025 or later).', true);
+    status('This Office version is too old for DATUM (needs Microsoft 365, 2025 or later).', true);
   }
   $('theme-btn').addEventListener('click', () => show(state.view === 'theme' ? (state.spec ? 'edit' : 'home') : 'theme'));
   document.addEventListener('keydown', (e) => {
@@ -66,9 +79,14 @@ async function syncSelection(): Promise<void> {
 
 function edit(spec: ChartSpec | null, isNew = false): void {
   // Normalise so the controls show the defaults the renderer applies.
-  state.spec = spec ? normalizeSpec(spec) : null;
+  try {
+    state.spec = spec ? normalizeSpec(spec) : null;
+  } catch (e) {
+    status((e as Error).message, true);
+    state.spec = null;
+  }
   state.saved = state.spec && !isNew ? JSON.stringify(state.spec) : '';
-  show(spec ? 'edit' : 'home');
+  show(state.spec ? 'edit' : 'home');
 }
 
 function show(view: typeof state.view): void {
@@ -80,10 +98,15 @@ function show(view: typeof state.view): void {
   else main.replaceChildren(homeView());
 }
 
+let statusTimer = 0;
+
 function status(text: string, error = false): void {
   const el = $('status');
   el.textContent = text;
   el.className = error ? 'error' : '';
+  // Confirmations fade after a while; errors stay until the next message.
+  clearTimeout(statusTimer);
+  if (!error && !text.endsWith('…')) statusTimer = window.setTimeout(() => (el.textContent = ''), 8000);
 }
 
 // ---------------------------------------------------------------- home
@@ -96,19 +119,68 @@ function homeView(): HTMLElement {
     b.addEventListener('click', () => edit(structuredClone(p.spec), true));
     return b;
   });
-  const note = state.office
-    ? 'Pick a chart type, or select a DATUM chart on the slide to edit it.'
-    : 'Playground mode: not connected to PowerPoint. Build a chart and download it as .pptx.';
-  return h('section', {}, h('h2', {}, 'Insert chart'), h('div', { class: 'tiles' }, ...tiles), h('p', { class: 'hint' }, note));
+  const linked = h('div', { class: 'linked-list' });
+  if (state.office) void fillLinked(linked);
+  const intro = state.office
+    ? h(
+        'ol',
+        { class: 'steps' },
+        h('li', {}, 'Pick a chart type, or paste cells from Excel.'),
+        h('li', {}, 'Type or paste your numbers; style it in Format.'),
+        h('li', {}, 'Click Insert chart. Select it on the slide later to edit.'),
+      )
+    : h('p', { class: 'hint' }, 'Playground mode: not connected to PowerPoint. Build a chart and download it as .pptx.');
+  return h(
+    'section',
+    {},
+    h('h2', {}, 'Insert chart'),
+    h('div', { class: 'tiles' }, ...tiles),
+    pasteBox((spec) => edit(spec, true), status),
+    linked,
+    intro,
+    h('p', { class: 'hint' }, h('a', { href: HELP, target: '_blank', rel: 'noopener' }, 'User guide'), ' · Ctrl+Enter inserts or updates the chart.'),
+  );
+}
+
+/** Lists charts linked to Excel files, with "Update all". */
+async function fillLinked(root: HTMLElement): Promise<void> {
+  const charts = (await deckCharts().catch(() => [])).filter((c) => c.spec.data);
+  if (!charts.length) return;
+  const update = button('Update all', () => void updateAll(charts.map((c) => c.spec)), 'secondary', 'Read the saved Excel files again and redraw');
+  root.replaceChildren(
+    h('div', { class: 'row between' }, h('h3', {}, `Linked to Excel (${charts.length})`), update),
+    ...charts.map(({ slide, spec }) =>
+      h(
+        'div',
+        { class: 'linked-item' },
+        h('span', {}, spec.title || `${cap(spec.type)} chart`),
+        h('span', { class: 'muted' }, ` · slide ${slide} · ${baseName(spec.data!.source)} · ${ago(spec.data!.updated)}`),
+      ),
+    ),
+  );
+}
+
+async function updateAll(specs: ChartSpec[]): Promise<void> {
+  try {
+    const { update, skipped } = await loadSources(specs);
+    status('Updating linked charts…');
+    const n = await rewriteCharts(state.theme, update);
+    status(`${n} chart${n === 1 ? '' : 's'} updated${skipped.length ? `; skipped ${skipped.join(', ')}` : ''}.`);
+    show('home');
+  } catch (e) {
+    status((e as Error).message, true);
+  }
 }
 
 // ---------------------------------------------------------------- edit
 
 function editView(): HTMLElement {
-  const spec = state.spec!;
-  const preview = h('div', { class: 'preview', 'aria-label': 'Chart preview' });
+  const preview = h('div', { class: 'preview', 'aria-label': 'Chart preview. Click a bar to change its colour.' });
+  const popover = h('div', { class: 'popover-wrap' });
   const body = h('div', { class: 'tab-body' });
   const action = h('button', { class: 'primary', type: 'button' }, buttonLabel());
+  const revert = button('Revert', () => edit(JSON.parse(state.saved)), 'ghost', 'Discard changes since the last update');
+  const pill = h('span', { class: 'pill' });
 
   const refresh = () => {
     try {
@@ -121,6 +193,10 @@ function editView(): HTMLElement {
     }
     action.textContent = buttonLabel();
     action.classList.toggle('dirty', dirty() || !state.saved);
+    revert.hidden = !state.saved || !dirty();
+    const s = state.spec!;
+    const name = s.orientation === 'horizontal' ? 'Bar' : s.type === 'bar' ? 'Column' : cap(s.type);
+    pill.textContent = s.variant && s.variant !== s.type ? `${name} · ${s.variant}` : name;
   };
   const update = (next: ChartSpec, rerenderTab = false) => {
     state.spec = next;
@@ -128,13 +204,26 @@ function editView(): HTMLElement {
     if (rerenderTab) renderTab();
   };
   const renderTab = () => {
-    if (state.tab === 'data') renderGrid(body, state.spec!, (s) => update(s));
-    else if (state.tab === 'style') body.replaceChildren(styleControls(state.spec!, (s) => update(s, true)));
-    else body.replaceChildren(jsonEditor(state.spec!, (s) => update(s)));
+    const s = state.spec!;
+    if (state.tab === 'data') {
+      const grid = h('div', {});
+      renderGrid(grid, s, (x) => update(x));
+      body.replaceChildren(linkBar(() => state.spec!, (x) => update(x, true), status), grid);
+    } else if (state.tab === 'format') body.replaceChildren(formatControls(s, fullTheme(), (x) => update(x, true)));
+    else body.replaceChildren(jsonEditor(s, (x) => update(x)));
   };
 
-  const tabs = (['data', 'style', 'json'] as Tab[]).map((t) => {
-    const b = h('button', { class: `tab${t === state.tab ? ' active' : ''}`, type: 'button', role: 'tab' }, t === 'json' ? 'JSON' : cap(t));
+  // Click a shape in the preview to colour that bar, point or slice.
+  preview.addEventListener('click', (e) => {
+    const el = (e.target as Element).closest('[data-s]');
+    if (!el) return popover.replaceChildren();
+    const ref: PointRef = { s: Number(el.getAttribute('data-s')), p: Number(el.getAttribute('data-p')) };
+    popover.replaceChildren(pointEditor(state.spec!, ref, fullTheme(), (x) => update(x, true), () => popover.replaceChildren()));
+  });
+
+  const labels: Record<Tab, string> = { data: 'Data', format: 'Format', json: 'Advanced' };
+  const tabs = (['data', 'format', 'json'] as Tab[]).map((t) => {
+    const b = h('button', { class: `tab${t === state.tab ? ' active' : ''}`, type: 'button', role: 'tab' }, labels[t]);
     b.addEventListener('click', () => {
       state.tab = t;
       tabs.forEach((x) => x.classList.toggle('active', x === b));
@@ -144,16 +233,16 @@ function editView(): HTMLElement {
   });
 
   action.addEventListener('click', () => void commit());
-  const back = h('button', { class: 'ghost', type: 'button', title: 'Back to the chart gallery' }, '← Gallery');
-  back.addEventListener('click', () => edit(null));
+  const back = button('← Gallery', () => edit(null), 'ghost', 'Back to the chart gallery');
 
   refresh();
   renderTab();
   return h(
     'section',
     {},
-    h('div', { class: 'row between' }, back, h('span', { class: 'pill' }, `${cap(spec.type)}${spec.variant ? ` · ${spec.variant}` : ''}`)),
+    h('div', { class: 'row between' }, back, h('div', { class: 'row' }, revert, pill)),
     preview,
+    popover,
     h('div', { class: 'tabs', role: 'tablist' }, ...tabs),
     body,
     h('div', { class: 'footer' }, action),
@@ -170,7 +259,7 @@ async function commit(): Promise<void> {
   const spec = state.spec;
   if (!spec) return;
   try {
-    if (!state.office) return download(spec);
+    if (!state.office) return downloadDeck(spec);
     status('Updating slide…');
     // The first chart pins the company theme into the deck, so the CLI and
     // colleagues without the same add-in configuration render it identically.
@@ -188,129 +277,11 @@ async function commit(): Promise<void> {
   }
 }
 
-function download(spec: ChartSpec): void {
+function downloadDeck(spec: ChartSpec): void {
   const deck = Deck.create(state.theme);
   deck.upsertChart(spec, deck.addSlide());
-  const url = URL.createObjectURL(new Blob([deck.save() as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
-  const a = h('a', { href: url, download: `datum-${spec.type}.pptx` });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  download(deck.save(), `datum-${spec.type}.pptx`, 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
   status('Downloaded.');
-}
-
-// ---------------------------------------------------------------- style
-
-const VARIANTS: Partial<Record<ChartSpec['type'], Array<[Variant, string]>>> = {
-  bar: [['clustered', 'Clustered'], ['stacked', 'Stacked'], ['percent', '100%']],
-  area: [['stacked', 'Stacked'], ['percent', '100%']],
-  mekko: [['percent', '100%'], ['stacked', 'Units']],
-};
-
-function styleControls(spec: ChartSpec, change: (s: ChartSpec) => void): HTMLElement {
-  const s = structuredClone(spec);
-  const set = (fn: () => void) => () => {
-    fn();
-    change(structuredClone(s));
-  };
-  const theme = fullTheme();
-  const parts: HTMLElement[] = [];
-
-  const variants = VARIANTS[s.type];
-  if (variants) {
-    parts.push(
-      field(
-        'Layout',
-        segmented(variants, s.variant ?? variants[0][0], (v) =>
-          set(() => {
-            s.variant = v;
-            if (s.type === 'mekko' && v === 'stacked' && !s.widths) s.widths = (s.categories ?? []).map(() => 1);
-          })(),
-        ),
-      ),
-    );
-  }
-
-  if (s.type !== 'gantt') {
-    s.labels ??= {};
-    const toggles = [toggle('Values', s.labels.values !== false, (v) => set(() => (s.labels!.values = v))())];
-    if (s.type === 'bar' || s.type === 'mekko') toggles.push(toggle('Totals', !!s.labels.totals, (v) => set(() => (s.labels!.totals = v))()));
-    if (s.type !== 'mekko') toggles.push(toggle('Axis', !!s.axis, (v) => set(() => (s.axis = v))()));
-    parts.push(field('Show', h('div', { class: 'row wrap' }, ...toggles)));
-    parts.push(
-      field(
-        'Legend',
-        segmented(
-          [['none', 'Off'], ['bottom', 'Bottom'], ['right', 'Right']],
-          s.legend ?? 'bottom',
-          (v) => set(() => (s.legend = v))(),
-        ),
-      ),
-    );
-    parts.push(
-      field(
-        'Numbers',
-        h(
-          'div',
-          { class: 'row' },
-          small('Prefix', s.labels.prefix ?? '', (v) => set(() => (s.labels!.prefix = v || undefined))()),
-          stepper(s.labels.decimals ?? theme.number.decimals, (v) => set(() => (s.labels!.decimals = v))()),
-          small('Suffix', s.labels.suffix ?? '', (v) => set(() => (s.labels!.suffix = v || undefined))()),
-        ),
-      ),
-    );
-  }
-
-  if (s.series && s.type !== 'waterfall') {
-    const rows = s.series.map((se, i) =>
-      h(
-        'div',
-        { class: 'row between series' },
-        h('span', { class: 'name' }, se.name),
-        swatches(theme, resolveColor(theme, se.color, i), (key) => set(() => (se.color = key))()),
-      ),
-    );
-    parts.push(field('Colours', h('div', {}, ...rows)));
-  }
-
-  if (s.type !== 'gantt' && s.type !== 'mekko') parts.push(field('Annotations', decorationsEditor(s, set)));
-  return h('div', { class: 'style' }, ...parts);
-}
-
-function decorationsEditor(s: ChartSpec, set: (fn: () => void) => () => void): HTMLElement {
-  const cats = s.categories ?? [];
-  const last = Math.max(0, cats.length - 1);
-  const pick = (value: number, onPick: (v: number) => void) => {
-    const sel = h('select', {}, ...cats.map((c, i) => h('option', { value: String(i), ...(i === value ? { selected: '' } : {}) }, c))) as HTMLSelectElement;
-    sel.addEventListener('change', () => onPick(Number(sel.value)));
-    return sel;
-  };
-  const list = (s.decorations ?? []).map((d, i) => {
-    const remove = h('button', { class: 'ghost icon', type: 'button', title: 'Remove' }, '×');
-    remove.addEventListener('click', set(() => s.decorations!.splice(i, 1)));
-    const name = { cagr: 'CAGR', difference: 'Difference', valueLine: 'Line at' }[d.type];
-    const controls =
-      d.type === 'valueLine'
-        ? [small('Value', String(d.value), (v) => set(() => (d.value = Number(v) || 0))()), small('Label', d.label ?? '', (v) => set(() => (d.label = v || undefined))())]
-        : [pick(d.from, (v) => set(() => (d.from = v))()), h('span', { class: 'muted' }, '→'), pick(d.to, (v) => set(() => (d.to = v))())];
-    return h('div', { class: 'row deco' }, h('span', { class: 'name' }, name), ...controls, remove);
-  });
-  const add = (label: string, make: () => Decoration) => {
-    const b = h('button', { class: 'ghost', type: 'button' }, `+ ${label}`);
-    b.addEventListener('click', set(() => (s.decorations = [...(s.decorations ?? []), make()])));
-    return b;
-  };
-  return h(
-    'div',
-    {},
-    ...list,
-    h(
-      'div',
-      { class: 'row wrap' },
-      add('CAGR', () => ({ type: 'cagr', from: 0, to: last })),
-      add('Difference', () => ({ type: 'difference', from: 0, to: last })),
-      add('Value line', () => ({ type: 'valueLine', value: 0, label: 'Target' })),
-    ),
-  );
 }
 
 // ---------------------------------------------------------------- json
@@ -318,7 +289,7 @@ function decorationsEditor(s: ChartSpec, set: (fn: () => void) => () => void): H
 function jsonEditor(spec: ChartSpec, change: (s: ChartSpec) => void): HTMLElement {
   const area = h('textarea', { class: 'json', spellcheck: 'false', 'aria-label': 'Chart spec as JSON' }) as HTMLTextAreaElement;
   area.value = JSON.stringify(spec, null, 2);
-  const msg = h('p', { class: 'hint' }, 'Edit the spec directly. The same format is used by the CLI and agents.');
+  const msg = h('p', { class: 'hint' }, 'For power users and agents: the same format the CLI and AI agents use.');
   area.addEventListener('input', () => {
     try {
       change(JSON.parse(area.value));
@@ -338,8 +309,6 @@ function themeView(): HTMLElement {
   const t = fullTheme();
   const dots = h('div', { class: 'row wrap' }, ...t.palette.map((c) => h('span', { class: 'dot big', style: `background:${c}`, title: c })));
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: '' }) as HTMLInputElement;
-  const load = h('button', { class: 'ghost', type: 'button' }, 'Load theme file…');
-  load.addEventListener('click', () => file.click());
   file.addEventListener('change', async () => {
     const f = file.files?.[0];
     if (!f) return;
@@ -349,11 +318,8 @@ function themeView(): HTMLElement {
       status(`Invalid theme file: ${(e as Error).message}`, true);
     }
   });
-  const reset = h('button', { class: 'ghost', type: 'button' }, 'Use company default');
-  reset.addEventListener('click', () => void applyTheme(state.company));
-  const sample = PRESETS[0].spec;
   const preview = h('div', { class: 'preview' });
-  preview.innerHTML = toSvg(layout(sample, t));
+  preview.innerHTML = toSvg(layout(PRESETS[0].spec, t));
   return h(
     'section',
     {},
@@ -361,7 +327,7 @@ function themeView(): HTMLElement {
     h('p', { class: 'muted' }, `${t.name} · ${t.font.family} ${t.font.size}pt`),
     dots,
     preview,
-    h('div', { class: 'row wrap' }, load, reset, file),
+    h('div', { class: 'row wrap' }, button('Load theme file…', () => file.click()), button('Use company default', () => void applyTheme(state.company)), file),
     h('p', { class: 'hint' }, 'Themes are JSON files with fonts, palette and number format. Applying one redraws every DATUM chart in this deck.'),
   );
 }
@@ -372,64 +338,10 @@ async function applyTheme(theme: DeepPartial<Theme>): Promise<void> {
     status('Applying theme to all charts…');
     await saveDeckTheme(theme);
     state.deckHasTheme = true;
-    const n = await rerenderAll(theme);
+    const n = await rewriteCharts(theme);
     status(`Theme applied to ${n} chart${n === 1 ? '' : 's'}.`);
   } else status('Theme applied.');
   show('theme');
-}
-
-// ---------------------------------------------------------------- widgets
-
-function field(label: string, control: HTMLElement): HTMLElement {
-  return h('div', { class: 'field' }, h('label', {}, label), control);
-}
-
-function segmented<T extends string>(options: Array<[T, string]>, value: T, onPick: (v: T) => void): HTMLElement {
-  return h(
-    'div',
-    { class: 'segmented', role: 'radiogroup' },
-    ...options.map(([v, label]) => {
-      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), class: v === value ? 'on' : '' }, label);
-      b.addEventListener('click', () => onPick(v));
-      return b;
-    }),
-  );
-}
-
-function toggle(label: string, on: boolean, onToggle: (v: boolean) => void): HTMLElement {
-  const b = h('button', { type: 'button', role: 'switch', 'aria-checked': String(on), class: `chip${on ? ' on' : ''}` }, label);
-  b.addEventListener('click', () => onToggle(!on));
-  return b;
-}
-
-function small(placeholder: string, value: string, onInput: (v: string) => void): HTMLElement {
-  const el = h('input', { class: 'small', placeholder, value, 'aria-label': placeholder }) as HTMLInputElement;
-  el.addEventListener('change', () => onInput(el.value));
-  return el;
-}
-
-function stepper(value: number, onSet: (v: number) => void): HTMLElement {
-  const minus = h('button', { class: 'ghost icon', type: 'button', title: 'Fewer decimals' }, '−');
-  const plus = h('button', { class: 'ghost icon', type: 'button', title: 'More decimals' }, '+');
-  minus.addEventListener('click', () => onSet(Math.max(0, value - 1)));
-  plus.addEventListener('click', () => onSet(Math.min(6, value + 1)));
-  return h('div', { class: 'stepper', title: 'Decimal places' }, minus, h('span', {}, value ? `0.${'0'.repeat(value)}` : '0'), plus);
-}
-
-function swatches(theme: Theme, current: string, onPick: (key: string) => void): HTMLElement {
-  return h(
-    'div',
-    { class: 'row swatches' },
-    ...theme.palette.map((c, i) => {
-      const b = h('button', { type: 'button', class: `dot${c.toUpperCase() === current ? ' on' : ''}`, style: `background:${c}`, title: `accent${i + 1}` });
-      b.addEventListener('click', () => onPick(`accent${i + 1}`));
-      return b;
-    }),
-  );
-}
-
-function cap(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 void init();

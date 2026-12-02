@@ -185,3 +185,27 @@ export function toDelimited(table: Table, sep = '\t'): string {
   };
   return table.map((r) => r.map(cell).join(sep)).join('\r\n');
 }
+
+/** Clipboard prefix of a chart copied from DATUM in Excel (spec JSON follows). */
+export const CLIPBOARD_TOKEN = 'DATUM-CHART:';
+
+/**
+ * Turns clipboard text into a chart: a chart copied from DATUM in Excel
+ * (keeps its data link) or plain cells copied from any spreadsheet.
+ *
+ * Args:
+ *   text: Clipboard text.
+ *
+ * Returns:
+ *   A chart spec (cells become a stacked or clustered column chart), or null
+ *   if the text holds less than two rows and two columns.
+ */
+export function specFromClipboard(text: string): ChartSpec | null {
+  const t = text.trim();
+  if (t.startsWith(CLIPBOARD_TOKEN)) return JSON.parse(t.slice(CLIPBOARD_TOKEN.length)) as ChartSpec;
+  // Keep leading tabs: Excel's header row starts with an empty corner cell.
+  const table = parseDelimited(text.replace(/\s+$/, ''), '\t');
+  if (table.length < 2 || table[0].length < 2) return null;
+  const data = tableToData(table, 'bar');
+  return { type: 'bar', variant: (data.series?.length ?? 0) > 1 ? 'stacked' : 'clustered', ...data };
+}

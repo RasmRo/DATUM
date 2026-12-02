@@ -109,37 +109,59 @@ export async function writeChart(spec: ChartSpec, theme: DeepPartial<Theme>): Pr
   });
 }
 
+/** A DATUM chart found in the presentation. */
+export interface DeckChart {
+  /** 1-based slide number. */
+  slide: number;
+  spec: ChartSpec;
+}
+
+/** Loads every slide with the chart specs tagged on its top-level shapes. */
+async function scan(ctx: PowerPoint.RequestContext) {
+  const slides = ctx.presentation.slides;
+  slides.load('items/id');
+  await ctx.sync();
+  slides.items.forEach((slide) => slide.shapes.load('items/id'));
+  await ctx.sync();
+  const tags = slides.items.map((slide) => slide.shapes.items.map((s) => s.tags.getItemOrNullObject(CHART_TAG)));
+  tags.flat().forEach((t) => t.load('value'));
+  await ctx.sync();
+  return slides.items.map((slide, i) => ({
+    slide,
+    specs: tags[i].filter((t) => !t.isNullObject).map((t) => JSON.parse(t.value) as ChartSpec),
+  }));
+}
+
+/** Lists all DATUM charts in the presentation. */
+export async function deckCharts(): Promise<DeckChart[]> {
+  return PowerPoint.run(async (ctx) => (await scan(ctx)).flatMap(({ specs }, i) => specs.map((spec) => ({ slide: i + 1, spec }))));
+}
+
 /**
- * Redraws every DATUM chart in the presentation, e.g. after a theme change.
+ * Redraws DATUM charts across the presentation, one slide round-trip per
+ * slide that has a chart to change.
  *
  * Args:
  *   theme: Deck theme overrides to render with.
+ *   change: Returns the new spec for a chart, or null to leave it alone.
+ *     Omit to redraw every chart (e.g. after a theme change).
  *
  * Returns:
  *   Number of charts redrawn.
  */
-export async function rerenderAll(theme: DeepPartial<Theme>): Promise<number> {
+export async function rewriteCharts(theme: DeepPartial<Theme>, change?: (spec: ChartSpec) => ChartSpec | null): Promise<number> {
   return PowerPoint.run(async (ctx) => {
-    const slides = ctx.presentation.slides;
-    slides.load('items/id');
-    await ctx.sync();
-    const probes = slides.items.map((slide) => {
-      slide.shapes.load('items/id');
-      return slide;
-    });
-    await ctx.sync();
-    const tagged = probes.map((slide) => slide.shapes.items.map((s) => s.tags.getItemOrNullObject(CHART_TAG)));
-    tagged.flat().forEach((t) => t.load('value'));
-    await ctx.sync();
-
     let count = 0;
-    for (const [i, slide] of probes.entries()) {
-      if (!tagged[i].some((t) => !t.isNullObject)) continue;
+    for (const { slide, specs } of await scan(ctx)) {
+      const next = specs.map((s) => (change ? change(s) : s)).filter((s): s is ChartSpec => s !== null);
+      if (!next.length) continue;
       const exported = slide.exportAsBase64();
       await ctx.sync();
       const deck = new Deck(fromBase64(exported.value));
       deck.themeOverrides = theme;
-      count += deck.renderAll();
+      // Keep positions the user dragged charts to (the tag may be older).
+      for (const spec of next) deck.upsertChart({ ...spec, frame: deck.chart(spec.id!)?.spec.frame });
+      count += next.length;
       ctx.presentation.insertSlidesFromBase64(toBase64(deck.save()), {
         formatting: PowerPoint.InsertSlideFormatting.useDestinationTheme,
         targetSlideId: slide.id,

@@ -59,7 +59,7 @@ export function layoutLine(ctx: Ctx, area: Box): void {
     series.forEach((s, j) => {
       const upper = xs.map((x, i): [number, number] => [x, y(cum[j][i])]);
       const lower = xs.map((x, i): [number, number] => [x, y(j ? cum[j - 1][i] : 0)]).reverse();
-      ctx.nodes.push({ kind: 'path', points: [...upper, ...lower], closed: true, fill: colors[j], ref: { s: j, p: 0 } });
+      ctx.nodes.push({ kind: 'path', points: [...upper, ...lower], closed: true, fill: colors[j], ref: { s: j, p: -1 } });
       if (!spec.labels?.values) return;
       xs.forEach((x, i) => {
         const v = s.values[i];
@@ -78,7 +78,7 @@ export function layoutLine(ctx: Ctx, area: Box): void {
       // Split at nulls so gaps stay visible.
       let run: Array<[number, number]> = [];
       const flush = () => {
-        if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: colors[j], width: theme.chart.lineWidth, ref: { s: j, p: 0 } });
+        if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: colors[j], width: theme.chart.lineWidth, ref: { s: j, p: -1 } });
         run = [];
       };
       s.values.forEach((v, i) => (typeof v === 'number' ? run.push([xs[i], y(v)]) : flush()));

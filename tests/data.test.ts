@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { strToU8, zipSync } from 'fflate';
 import type { ChartSpec } from '../src/core/types.ts';
 import { applyLink, readTable } from '../src/data/source.ts';
-import { parseDelimited, parseNumber, specToTable, tableToData, toDelimited } from '../src/data/table.ts';
+import { CLIPBOARD_TOKEN, parseDelimited, parseNumber, specFromClipboard, specToTable, tableToData, toDelimited } from '../src/data/table.ts';
 import { columnName, readXlsx, writeXlsx } from '../src/data/xlsx.ts';
 import * as ops from '../src/node/ops.ts';
 
@@ -130,4 +130,13 @@ test('export to Excel, edit there, refresh in PowerPoint', () => {
   assert.deepEqual(spec.series?.map((s) => [s.name, s.color]), [['EU', 'accent2'], ['US', undefined]]);
   ops.exportData(deck, 'rev', join(dir, 'rev.csv'), false);
   assert.match(readFileSync(join(dir, 'rev.csv'), 'utf8'), /^﻿,2024,2025,2026\r\nEU,1,2,3/);
+});
+
+test('clipboard: cells copied from Excel and charts copied from DATUM in Excel', () => {
+  const cells = specFromClipboard('\t2023\t2024\r\nEU\t1\t2\r\nUS\t3\t4\r\n');
+  assert.deepEqual(cells?.categories, ['2023', '2024']);
+  assert.equal(cells?.variant, 'stacked');
+  assert.equal(specFromClipboard('just one value'), null);
+  const linked = { type: 'bar', categories: ['a'], series: [{ name: 's', values: [1] }], data: { source: 'Book.xlsx', name: 'DATUM_c_1' } };
+  assert.deepEqual(specFromClipboard(`${CLIPBOARD_TOKEN}${JSON.stringify(linked)}`), linked);
 });
