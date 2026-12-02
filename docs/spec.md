@@ -20,7 +20,7 @@ A chart spec is a JSON object. Only `type` and the data fields are required; eve
 | `orientation` | `vertical` \| `horizontal` | `vertical`      | Bar charts: columns or horizontal bars |
 | `markers`     | boolean                  | `true`             | Line charts: dots on the data points |
 | `decorations` | array                    | `[]`               | CAGR, difference arrows, value lines |
-| `data`        | `{source, sheet?, range?, name?, transpose?}` | none | Link to an Excel/CSV file, relative to the deck |
+| `data`        | `{source, sheet?, range?, name?, transpose?, updated?}` | none | Link to an Excel/CSV file, relative to the deck. `name` is a named range (preferred: it grows with inserted rows); `updated` is set on each refresh |
 | `frame`       | `{x, y, w, h}` in points | below the title    | Position on the slide (16:9 slide = 960 × 540 pt) |
 | `style`       | partial theme            | none               | Per-chart theme overrides |
 

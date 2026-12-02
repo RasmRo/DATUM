@@ -20,11 +20,11 @@ src/charts   one layout per chart type: spec + theme -> Scene (rects, lines, tex
 src/render   Scene -> SVG (previews)
 src/pptx     Scene -> DrawingML; Deck API (charts in tags, slides, themes)
 src/ooxml    zip/XML/relationship helpers shared by .pptx and .xlsx
-src/data     CSV/TSV/paste parsing, .xlsx reader, data links
+src/data     CSV/TSV/clipboard parsing, .xlsx reader and writer, data links
 src/node     file-based operations shared by CLI and MCP
 src/cli      `datum` command
 src/mcp      MCP server (stdio)
-src/addin    PowerPoint task pane, manifest, assets
+src/addin    task pane (PowerPoint and Excel), install page, manifest, assets
 examples     sample specs (used by docs, tests and the add-in gallery)
 themes       theme files
 ```
