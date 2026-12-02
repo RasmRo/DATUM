@@ -1,0 +1,48 @@
+{
+  "name": "datum-charts",
+  "version": "0.1.0",
+  "description": "Open-source, agent-friendly think-cell alternative: data-driven PowerPoint charts with Excel connectivity and corporate themes.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "datum": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "themes"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs --watch --serve",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test",
+    "datum": "node src/cli/main.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RasmRo/DATUM.git"
+  },
+  "keywords": [
+    "powerpoint",
+    "charts",
+    "think-cell",
+    "excel",
+    "office-addin",
+    "mcp",
+    "agents"
+  ],
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "fflate": "^0.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/office-js": "^1.0.618",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
