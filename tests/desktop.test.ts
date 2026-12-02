@@ -14,7 +14,8 @@ import { writeXlsx } from '../src/data/xlsx.ts';
 import { createCert, needsRenewal } from '../src/desktop/cert.ts';
 import { localPath, resolveSource } from '../src/desktop/paths.ts';
 import type { DesktopEvent } from '../src/desktop/protocol.ts';
-import { Hub, startServer } from '../src/desktop/server.ts';
+import { Hub } from '../src/desktop/hub.ts';
+import { startServer } from '../src/desktop/server.ts';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'datum-'));
 const book = (rows: Array<Array<string | number>>) => writeXlsx([{ name: 'Data', rows }], { DATUM_c_1: { sheet: 'Data', range: `A1:${'ABCDEFG'[rows[0].length - 1]}${rows.length}` } });
