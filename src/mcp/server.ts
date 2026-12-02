@@ -88,11 +88,23 @@ const TOOLS: Tool[] = [
         variant: { enum: ['clustered', 'stacked', 'percent', 'pie', 'doughnut'] },
         sheet: { type: 'string' },
         range: { type: 'string', description: 'A1 range, e.g. B2:F6' },
+        name: { type: 'string', description: 'Named range (preferred over sheet/range)' },
         transpose: { type: 'boolean' },
         link: { type: 'boolean', description: 'Keep a link so datum_refresh can update it later' },
       },
     },
     run: (a) => ops.importData(a.file as string, a.type as ChartType, a as Parameters<typeof ops.importData>[2]),
+  },
+  {
+    name: 'datum_export_data',
+    description:
+      "Write a chart's data to an .xlsx (named range DATUM_<id>) or .csv file and link the chart to it. People can then edit the numbers in Excel; datum_refresh brings them back.",
+    inputSchema: {
+      type: 'object',
+      required: ['deck', 'id', 'file'],
+      properties: { deck, id, file: { type: 'string', description: 'Target .xlsx or .csv path' }, link: { type: 'boolean', description: 'Link the chart to the file (default true)' } },
+    },
+    run: (a) => ops.exportData(a.deck as string, a.id as string, a.file as string, a.link !== false),
   },
   {
     name: 'datum_preview',

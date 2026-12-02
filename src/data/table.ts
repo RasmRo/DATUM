@@ -144,3 +144,44 @@ function toDate(v: string | number | null | undefined): string | undefined {
   if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
   return undefined;
 }
+
+/**
+ * Turns a chart's data back into a datasheet table (the inverse of
+ * `tableToData`), for copying to Excel or exporting a file.
+ *
+ * Args:
+ *   spec: Chart spec.
+ *
+ * Returns:
+ *   Categories in the header row and one row per series; waterfall totals
+ *   are written as `e` (think-cell style, safe to type in Excel). Gantt charts
+ *   give `Task | Start | End | Note` rows.
+ */
+export function specToTable(spec: ChartSpec): Table {
+  if (spec.type === 'gantt') {
+    return [['Task', 'Start', 'End', 'Note'], ...(spec.tasks ?? []).map((t) => [t.name, t.start, t.end ?? null, t.note ?? null])];
+  }
+  return [
+    ['', ...(spec.categories ?? [])],
+    ...(spec.series ?? []).map((s) => [s.name, ...s.values.map((v) => (v === '=' ? 'e' : v))]),
+  ];
+}
+
+/**
+ * Formats a table as delimited text (TSV for the clipboard, CSV for files).
+ *
+ * Args:
+ *   table: The table.
+ *   sep: Field separator.
+ *
+ * Returns:
+ *   Text with CRLF line endings; fields with separators, quotes or line
+ *   breaks are quoted.
+ */
+export function toDelimited(table: Table, sep = '\t'): string {
+  const cell = (v: string | number | null) => {
+    const s = v === null ? '' : String(v);
+    return s.includes(sep) || /["\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return table.map((r) => r.map(cell).join(sep)).join('\r\n');
+}

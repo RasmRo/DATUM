@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { strToU8, zipSync } from 'fflate';
-import { applyLink } from '../src/data/source.ts';
-import { parseDelimited, parseNumber, tableToData } from '../src/data/table.ts';
-import { readXlsx } from '../src/data/xlsx.ts';
+import type { ChartSpec } from '../src/core/types.ts';
+import { applyLink, readTable } from '../src/data/source.ts';
+import { parseDelimited, parseNumber, specToTable, tableToData, toDelimited } from '../src/data/table.ts';
+import { columnName, readXlsx, writeXlsx } from '../src/data/xlsx.ts';
+import * as ops from '../src/node/ops.ts';
 
 /** Builds a tiny .xlsx in memory with one shared string and a formula cell. */
 function workbook(): Uint8Array {
@@ -75,4 +80,54 @@ test('applyLink refreshes data and keeps series colours', () => {
   );
   assert.deepEqual(spec.categories, ['2023', '2024']);
   assert.deepEqual(spec.series, [{ name: 'Sales', values: [10.5, 21], color: 'accent3' }]);
+  assert.match(spec.data!.updated!, /^\d{4}-\d\d-\d\dT/);
+});
+
+test('xlsx writer round-trips through the reader, with named ranges', () => {
+  const rows = [
+    ['', 'Q1', 'Q2'],
+    ['Sales & more', 1.5, null],
+    ['Costs', -2, 3],
+  ];
+  const bytes = writeXlsx([{ name: "Jan's data", rows }], { DATUM_x: { sheet: "Jan's data", range: 'A1:C3' } });
+  const wb = readXlsx(bytes);
+  assert.deepEqual(wb.sheets, ["Jan's data"]);
+  assert.deepEqual(wb.names, { DATUM_x: { sheet: "Jan's data", range: 'A1:C3' } });
+  assert.deepEqual(wb.read(), [[null, 'Q1', 'Q2'], ['Sales & more', 1.5, null], ['Costs', -2, 3]]);
+  assert.deepEqual(readTable(bytes, 'f.xlsx', { name: 'datum_X' }), wb.read());
+  assert.throws(() => readTable(bytes, 'f.xlsx', { name: 'nope' }), /Named range "nope" not found.*DATUM_x/);
+  assert.deepEqual([1, 26, 27, 703].map(columnName), ['A', 'Z', 'AA', 'AAA']);
+});
+
+test('spec data converts back to a datasheet and survives a round trip', () => {
+  const spec: ChartSpec = { type: 'waterfall', categories: ['Start', 'Up', 'End'], series: [{ name: 'EBIT', values: [10, 5, '='] }] };
+  const table = specToTable(spec);
+  assert.deepEqual(table, [['', 'Start', 'Up', 'End'], ['EBIT', 10, 5, 'e']]);
+  assert.deepEqual(tableToData(parseDelimited(toDelimited(table)), 'waterfall'), { categories: spec.categories, series: spec.series });
+  assert.equal(toDelimited([['a,b', 'say "hi"']], ','), '"a,b","say ""hi"""');
+  const gantt = specToTable({ type: 'gantt', tasks: [{ name: 'Build', start: '2026-01-05', end: '2026-02-27' }] });
+  assert.deepEqual(tableToData(gantt, 'gantt').tasks, [{ name: 'Build', start: '2026-01-05', end: '2026-02-27' }]);
+});
+
+test('export to Excel, edit there, refresh in PowerPoint', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'datum-'));
+  const deck = join(dir, 'deck.pptx');
+  ops.setChart(deck, { id: 'rev', type: 'bar', categories: ['2024', '2025'], series: [{ name: 'EU', values: [1, 2], color: 'accent2' }] });
+  const xlsx = join(dir, 'data', 'rev.xlsx');
+  assert.throws(() => ops.exportData(deck, 'nope', xlsx), /No chart/);
+  mkdirSync(join(dir, 'data'));
+  assert.deepEqual(ops.exportData(deck, 'rev', xlsx), { file: xlsx, name: 'DATUM_rev' });
+  assert.equal(ops.getChart(deck, 'rev').spec.data?.source, 'data/rev.xlsx');
+  // "Edit in Excel": add a year and a series, then widen the named range.
+  const table = readXlsx(readFileSync(xlsx)).read();
+  table[0].push('2026');
+  table[1].push(3);
+  table.push(['US', 4, 5, 6]);
+  writeFileSync(xlsx, writeXlsx([{ name: 'Data', rows: table }], { DATUM_rev: { sheet: 'Data', range: 'A1:D3' } }));
+  assert.deepEqual(ops.refresh(deck), [{ id: 'rev', status: 'ok' }]);
+  const spec = ops.getChart(deck, 'rev').spec;
+  assert.deepEqual(spec.categories, ['2024', '2025', '2026']);
+  assert.deepEqual(spec.series?.map((s) => [s.name, s.color]), [['EU', 'accent2'], ['US', undefined]]);
+  ops.exportData(deck, 'rev', join(dir, 'rev.csv'), false);
+  assert.match(readFileSync(join(dir, 'rev.csv'), 'utf8'), /^﻿,2024,2025,2026\r\nEU,1,2,3/);
 });

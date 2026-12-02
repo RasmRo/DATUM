@@ -9,8 +9,9 @@ import { dirname, relative, resolve, sep } from 'node:path';
 import { layout } from '../charts/index.ts';
 import { normalizeSpec } from '../core/spec.ts';
 import type { ChartSpec, ChartType, DataLink, DeepPartial, Theme } from '../core/types.ts';
-import { applyLink, readTable } from '../data/source.ts';
-import { tableToData } from '../data/table.ts';
+import { applyLink, rangeName, readTable } from '../data/source.ts';
+import { specToTable, tableToData, toDelimited } from '../data/table.ts';
+import { tableRange, writeXlsx } from '../data/xlsx.ts';
 import { type ChartRef, Deck } from '../pptx/deck.ts';
 import { toSvg } from '../render/svg.ts';
 
@@ -191,7 +192,7 @@ export function preview(source: string, id?: string): string {
  * Args:
  *   file: .xlsx, .csv or .tsv path.
  *   type: Chart type.
- *   opts: `sheet`/`range` for Excel, `transpose`, and `link` to keep a data
+ *   opts: `name` (named range) or `sheet`/`range` for Excel, `transpose`, and `link` to keep a data
  *     link (relative to `deckDir`) for later `datum refresh`.
  *
  * Returns:
@@ -200,13 +201,45 @@ export function preview(source: string, id?: string): string {
 export function importData(
   file: string,
   type: ChartType,
-  opts: { sheet?: string; range?: string; transpose?: boolean; link?: boolean; variant?: ChartSpec['variant']; deckDir?: string } = {},
+  opts: { sheet?: string; range?: string; name?: string; transpose?: boolean; link?: boolean; variant?: ChartSpec['variant']; deckDir?: string } = {},
 ): ChartSpec {
-  const table = readTable(readFileSync(file), file, opts.sheet, opts.range);
+  const table = readTable(readFileSync(file), file, opts);
   const spec: ChartSpec = { type, variant: opts.variant, ...tableToData(table, type, opts.transpose) };
   if (opts.link) {
     const source = relative(resolve(opts.deckDir ?? '.'), resolve(file)).split(sep).join('/');
-    spec.data = { source, sheet: opts.sheet, range: opts.range, transpose: opts.transpose };
+    spec.data = { source, sheet: opts.sheet, range: opts.range, name: opts.name, transpose: opts.transpose };
   }
   return normalizeSpec(spec);
 }
+
+/**
+ * Writes a chart's data to an Excel or CSV file, the PowerPoint-to-Excel
+ * direction. With `link`, the chart is linked to the file so that edits in
+ * Excel come back with `datum refresh`.
+ *
+ * Args:
+ *   path: Deck path.
+ *   id: Chart id.
+ *   out: Target .xlsx or .csv path.
+ *   link: Link the chart to the written file (default).
+ *
+ * Returns:
+ *   The written file and, for Excel, the named range holding the data.
+ */
+export function exportData(path: string, id: string, out: string, link = true): { file: string; name?: string } {
+  const deck = openDeck(path);
+  const ref = deck.chart(id);
+  if (!ref) throw new Error(`No chart with id "${id}" in ${path}`);
+  const table = specToTable(ref.spec);
+  const excel = /\.xlsx$/i.test(out);
+  const name = excel ? rangeName(id) : undefined;
+  if (excel) writeFileSync(out, writeXlsx([{ name: 'Data', rows: table }], { [name!]: { sheet: 'Data', range: tableRange(table) } }));
+  else writeFileSync(out, `\ufeff${toDelimited(table, ',')}\r\n`);
+  if (link) {
+    const source = relative(dirname(resolve(path)), resolve(out)).split(sep).join('/');
+    deck.upsertChart({ ...ref.spec, data: { source, name, updated: new Date().toISOString() } });
+    saveDeck(path, deck);
+  }
+  return { file: out, name };
+}
+

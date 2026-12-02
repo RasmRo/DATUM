@@ -174,7 +174,7 @@ function chooseFile(panel: HTMLElement, s: ChartSpec, done: () => void): void {
     ok.addEventListener('click', () => {
       try {
         const link = { source: f.name, sheet: isExcel ? sheet.value : undefined, range: range.value.trim() || undefined };
-        Object.assign(s, tableToData(readTable(bytes, f.name, link.sheet, link.range), s.type), { data: link });
+        Object.assign(s, tableToData(readTable(bytes, f.name, link), s.type), { data: link });
         panel.replaceChildren();
         done();
       } catch (e) {

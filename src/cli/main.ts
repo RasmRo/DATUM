@@ -23,6 +23,9 @@ Decks
                                             Add a chart, or update the one with the same id
   remove <deck.pptx> <id>                   Delete a chart
   refresh <deck.pptx>                       Re-read linked Excel/CSV data and redraw
+  export-data <deck.pptx> <id> -o data.xlsx [--no-link]
+                                            Write a chart's data to Excel/CSV and link it,
+                                            so edits in Excel come back with refresh
 
 Whole-deck editing (ideal for agents)
   export <deck.pptx> [-o deck.json]         Theme + all chart specs as one JSON file
@@ -31,7 +34,8 @@ Whole-deck editing (ideal for agents)
 Themes and data
   theme <deck.pptx> [theme.json]            Show the deck theme, or set it and redraw
   import <data.xlsx|csv> --type T [--variant V] [--sheet S] [--range A1:D5]
-         [--transpose] [--link <deck.pptx>]  Turn a data file into a spec (JSON)
+         [--name RANGE] [--transpose] [--link <deck.pptx>]
+                                            Turn a data file into a spec (JSON)
   preview <deck.pptx|spec.json> [id] [-o out.svg]   Render a chart to SVG
 
 Agents
@@ -58,6 +62,8 @@ async function main(argv: string[]): Promise<void> {
       variant: { type: 'string' },
       sheet: { type: 'string' },
       range: { type: 'string' },
+      name: { type: 'string' },
+      'no-link': { type: 'boolean' },
       transpose: { type: 'boolean' },
       link: { type: 'string' },
       output: { type: 'string', short: 'o' },
@@ -98,6 +104,12 @@ async function main(argv: string[]): Promise<void> {
       return out({ removed: b });
     case 'refresh':
       return out(ops.refresh(need(a, 'deck path')));
+    case 'export-data': {
+      // -o is the data file here, so the result goes to stdout.
+      const result = ops.exportData(need(a, 'deck path'), need(b, 'chart id'), need(o.output, '-o data.xlsx'), !o['no-link']);
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+      return;
+    }
     case 'export':
       return out(ops.exportDeck(need(a, 'deck path')));
     case 'apply':
@@ -112,6 +124,7 @@ async function main(argv: string[]): Promise<void> {
         ops.importData(need(a, 'data file'), type, {
           sheet: o.sheet,
           range: o.range,
+          name: o.name,
           transpose: o.transpose,
           variant: o.variant as ChartSpec['variant'],
           link: Boolean(o.link),
