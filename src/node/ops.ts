@@ -1,0 +1,212 @@
+/**
+ * File-based operations shared by the CLI and the MCP server.
+ *
+ * Every function takes file paths, so agents can work on decks on disk
+ * without PowerPoint running.
+ */
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, relative, resolve, sep } from 'node:path';
+import { layout } from '../charts/index.ts';
+import { normalizeSpec } from '../core/spec.ts';
+import type { ChartSpec, ChartType, DataLink, DeepPartial, Theme } from '../core/types.ts';
+import { applyLink, readTable } from '../data/source.ts';
+import { tableToData } from '../data/table.ts';
+import { type ChartRef, Deck } from '../pptx/deck.ts';
+import { toSvg } from '../render/svg.ts';
+
+/** A whole deck as one editable JSON document (`datum export` / `datum apply`). */
+export interface DeckDoc {
+  theme: DeepPartial<Theme>;
+  charts: Array<{ slide: number; spec: ChartSpec }>;
+}
+
+/** Reads and parses a JSON file. */
+export function readJson<T>(path: string): T {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as T;
+  } catch (e) {
+    throw new Error(`Cannot read JSON from ${path}: ${(e as Error).message}`);
+  }
+}
+
+/** Opens a deck from disk. */
+export function openDeck(path: string): Deck {
+  if (!existsSync(path)) throw new Error(`Deck not found: ${path} (create one with: datum new ${path})`);
+  return new Deck(readFileSync(path));
+}
+
+/**
+ * Saves a deck atomically (write to a temp file, then rename).
+ *
+ * Raises:
+ *   Error: With a hint when the file is locked, e.g. open in PowerPoint.
+ */
+export function saveDeck(path: string, deck: Deck): void {
+  const tmp = `${path}.datum-tmp`;
+  try {
+    writeFileSync(tmp, deck.save());
+    renameSync(tmp, path);
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'EBUSY' || code === 'EPERM') throw new Error(`${path} is locked. Close it in PowerPoint and try again.`);
+    throw e;
+  }
+}
+
+/** Creates a new empty deck, optionally with a theme file. */
+export function newDeck(path: string, themePath?: string): void {
+  if (existsSync(path)) throw new Error(`${path} already exists`);
+  saveDeck(path, Deck.create(themePath ? readJson(themePath) : {}));
+}
+
+/** Lists charts with a short summary each. */
+export function listCharts(path: string): Array<{ id: string; slide: number; type: ChartType; summary: string }> {
+  return openDeck(path)
+    .charts()
+    .map(({ id, slide, spec }) => ({ id, slide, type: spec.type, summary: summarize(spec) }));
+}
+
+function summarize(spec: ChartSpec): string {
+  if (spec.type === 'gantt') return `${spec.tasks?.length ?? 0} tasks`;
+  const cats = spec.categories ?? [];
+  const names = (spec.series ?? []).map((s) => s.name).join(', ');
+  return `${spec.variant ? `${spec.variant} ` : ''}${cats.length} categories (${cats[0]} … ${cats[cats.length - 1]}); series: ${names}`;
+}
+
+/** Returns one chart's spec. */
+export function getChart(path: string, id: string): ChartRef {
+  const ref = openDeck(path).chart(id);
+  if (!ref) throw new Error(`No chart with id "${id}" in ${path}`);
+  return ref;
+}
+
+/**
+ * Inserts or updates a chart.
+ *
+ * Args:
+ *   path: Deck path; created if missing.
+ *   spec: Chart spec; an existing `id` updates that chart in place.
+ *   opts: `slide` for the target slide of a new chart, `title` for a new slide.
+ *
+ * Returns:
+ *   The stored chart reference.
+ */
+export function setChart(path: string, spec: ChartSpec, opts: { slide?: number; title?: string } = {}): ChartRef {
+  const deck = existsSync(path) ? openDeck(path) : Deck.create();
+  let slide = opts.slide;
+  const exists = spec.id && deck.chart(spec.id);
+  if (!slide && !exists) slide = deck.addSlide(opts.title);
+  const linked = spec.data ? applyLink(spec, readFileSync(resolve(dirname(path), spec.data.source))) : spec;
+  const ref = deck.upsertChart(linked, slide);
+  saveDeck(path, deck);
+  return ref;
+}
+
+/** Removes a chart; throws if it does not exist. */
+export function removeChart(path: string, id: string): void {
+  const deck = openDeck(path);
+  if (!deck.removeChart(id)) throw new Error(`No chart with id "${id}" in ${path}`);
+  saveDeck(path, deck);
+}
+
+/** Exports the deck theme and all chart specs as one JSON document. */
+export function exportDeck(path: string): DeckDoc {
+  const deck = openDeck(path);
+  return { theme: deck.themeOverrides, charts: deck.charts().map(({ slide, spec }) => ({ slide, spec })) };
+}
+
+/**
+ * Applies a JSON document: sets the theme and upserts every chart in it.
+ * Charts that are not in the document are left untouched.
+ *
+ * Returns:
+ *   Number of charts written.
+ */
+export function applyDoc(path: string, doc: DeckDoc): number {
+  const deck = existsSync(path) ? openDeck(path) : Deck.create();
+  if (doc.theme) deck.setTheme(doc.theme, false);
+  for (const { slide, spec } of doc.charts ?? []) {
+    while (deck.slidePaths().length < slide) deck.addSlide();
+    deck.upsertChart(spec, slide);
+  }
+  deck.renderAll();
+  saveDeck(path, deck);
+  return doc.charts?.length ?? 0;
+}
+
+/**
+ * Re-reads linked data sources (paths relative to the deck) and re-renders.
+ *
+ * Returns:
+ *   Per linked chart: its id and either `ok` or an error message.
+ */
+export function refresh(path: string): Array<{ id: string; status: string }> {
+  const deck = openDeck(path);
+  const results = deck
+    .charts()
+    .filter((c) => c.spec.data)
+    .map(({ id, spec }) => {
+      try {
+        deck.upsertChart(applyLink(spec, readFileSync(resolve(dirname(path), (spec.data as DataLink).source))));
+        return { id, status: 'ok' };
+      } catch (e) {
+        return { id, status: (e as Error).message };
+      }
+    });
+  saveDeck(path, deck);
+  return results;
+}
+
+/** Stores a theme in the deck and re-renders all charts. */
+export function setTheme(path: string, theme: DeepPartial<Theme>): number {
+  const deck = openDeck(path);
+  deck.setTheme(theme);
+  saveDeck(path, deck);
+  return deck.charts().length;
+}
+
+/**
+ * Renders a chart to SVG.
+ *
+ * Args:
+ *   source: A .pptx deck (with `id`) or a spec .json file.
+ *   id: Chart id when `source` is a deck.
+ *
+ * Returns:
+ *   SVG markup.
+ */
+export function preview(source: string, id?: string): string {
+  if (/\.pptx$/i.test(source)) {
+    const deck = openDeck(source);
+    const ref = id ? deck.chart(id) : deck.charts()[0];
+    if (!ref) throw new Error(id ? `No chart with id "${id}"` : 'Deck has no charts');
+    return toSvg(layout(ref.spec, deck.theme), '#FFFFFF');
+  }
+  return toSvg(layout(readJson<ChartSpec>(source)), '#FFFFFF');
+}
+
+/**
+ * Builds a chart spec from a data file.
+ *
+ * Args:
+ *   file: .xlsx, .csv or .tsv path.
+ *   type: Chart type.
+ *   opts: `sheet`/`range` for Excel, `transpose`, and `link` to keep a data
+ *     link (relative to `deckDir`) for later `datum refresh`.
+ *
+ * Returns:
+ *   A validated spec.
+ */
+export function importData(
+  file: string,
+  type: ChartType,
+  opts: { sheet?: string; range?: string; transpose?: boolean; link?: boolean; variant?: ChartSpec['variant']; deckDir?: string } = {},
+): ChartSpec {
+  const table = readTable(readFileSync(file), file, opts.sheet, opts.range);
+  const spec: ChartSpec = { type, variant: opts.variant, ...tableToData(table, type, opts.transpose) };
+  if (opts.link) {
+    const source = relative(resolve(opts.deckDir ?? '.'), resolve(file)).split(sep).join('/');
+    spec.data = { source, sheet: opts.sheet, range: opts.range, transpose: opts.transpose };
+  }
+  return normalizeSpec(spec);
+}
