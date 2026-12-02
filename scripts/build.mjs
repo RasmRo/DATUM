@@ -35,7 +35,7 @@ const out = 'dist/addin';
 /** Copies static add-in files and renders the manifest for `base`. */
 function copyStatic() {
   mkdirSync(out, { recursive: true });
-  for (const f of ['taskpane.html', 'taskpane.css']) cpSync(`src/addin/${f}`, `${out}/${f}`);
+  for (const f of ['index.html', 'taskpane.html', 'taskpane.css']) cpSync(`src/addin/${f}`, `${out}/${f}`);
   cpSync('src/addin/assets', `${out}/assets`, { recursive: true });
   cpSync(opt.theme, `${out}/theme.json`);
   const manifest = readFileSync('src/addin/manifest.xml', 'utf8').replaceAll('{BASE}', base).replaceAll('{VERSION}', version);

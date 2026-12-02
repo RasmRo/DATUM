@@ -108,7 +108,9 @@ export function swatches(theme: Theme, current: string, onPick: (key: string) =>
   const named = theme.colors as unknown as Record<string, string>;
   const custom = h('input', { type: 'color', value: current, title: 'Custom colour', 'aria-label': 'Custom colour', class: 'custom' }) as HTMLInputElement;
   custom.addEventListener('change', () => onPick(custom.value.toUpperCase()));
-  return h('div', { class: 'row swatches' }, ...theme.palette.map((c, i) => dot(c, `accent${i + 1}`)), ...extra.map((k) => dot(named[k], k)), custom);
+  // Skip extra colours that repeat a palette colour (e.g. total = accent1).
+  const own = extra.filter((k) => !theme.palette.some((c) => c.toUpperCase() === named[k]?.toUpperCase()));
+  return h('div', { class: 'row swatches' }, ...theme.palette.map((c, i) => dot(c, `accent${i + 1}`)), ...own.map((k) => dot(named[k], k)), custom);
 }
 
 /**

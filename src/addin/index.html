@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DATUM · data-driven charts for PowerPoint</title>
+    <link rel="icon" href="assets/icon-32.png" />
+    <style>
+      :root { --accent: #0f2b46; --text: #1f2328; --muted: #6b7680; --line: #e4e7eb; --soft: #f5f6f8; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 15px/1.6 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; color: var(--text); }
+      main { max-width: 760px; margin: 0 auto; padding: 48px 24px 64px; }
+      .brand { font-weight: 650; letter-spacing: 0.14em; font-size: 13px; display: flex; align-items: center; gap: 10px; }
+      .mark { width: 14px; height: 14px; border-radius: 4px; background: var(--accent); }
+      h1 { font-size: 30px; line-height: 1.25; margin: 28px 0 8px; }
+      h2 { font-size: 18px; margin: 40px 0 12px; }
+      p.lead { color: var(--muted); font-size: 17px; margin: 0 0 28px; }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 1px solid var(--accent); color: var(--accent); }
+      .btn.primary { background: var(--accent); color: #fff; }
+      ol { padding-left: 22px; }
+      li { margin-bottom: 8px; }
+      .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; }
+      .card h3 { margin: 0 0 6px; font-size: 15px; }
+      .card p, .card ol { margin: 0; color: var(--muted); }
+      kbd { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+      code { font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+      footer { color: var(--muted); font-size: 13px; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+      a { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand"><span class="mark"></span>DATUM</div>
+      <h1>Data-driven charts for PowerPoint, linked to Excel.</h1>
+      <p class="lead">
+        Stacked and clustered columns, bars, waterfalls, lines, areas, pies, Mekko and Gantt, drawn as native PowerPoint shapes in your company's
+        colours. Free and open source. Your data never leaves your computer.
+      </p>
+      <div class="actions">
+        <a class="btn primary" href="manifest.xml" download="datum-manifest.xml">Download the add-in file</a>
+        <a class="btn" href="taskpane.html">Try it in the browser</a>
+        <a class="btn" href="https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md">User guide</a>
+      </div>
+
+      <h2>Install</h2>
+      <div class="card">
+        <h3>Recommended: your IT team adds it for everyone</h3>
+        <p>
+          An administrator uploads the add-in file once in the Microsoft 365 admin center under <b>Settings › Integrated apps › Upload custom
+          apps</b>. DATUM then appears in PowerPoint and Excel on Windows, Mac and the web for everyone assigned, with nothing to install.
+        </p>
+      </div>
+      <div class="card">
+        <h3>On your own: PowerPoint or Excel on the web</h3>
+        <ol>
+          <li>Download the add-in file above.</li>
+          <li>Open a presentation, then <b>Home › Add-ins › More add-ins</b> (or <b>Advanced</b>).</li>
+          <li>Under <b>My add-ins</b>, choose <b>Upload my add-in</b> and select the file.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>On your own: Mac</h3>
+        <ol>
+          <li>In Finder, press <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> and open <code>~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/</code>.</li>
+          <li>Create a folder named <code>wef</code> there (if missing) and copy the add-in file into it. For Excel, repeat with <code>com.microsoft.Excel</code>.</li>
+          <li>Restart PowerPoint and open <b>Home › Add-ins</b>: DATUM is listed there.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>On your own: Windows</h3>
+        <ol>
+          <li>Put the add-in file in a folder and share it (right-click › <b>Properties › Sharing</b>); note its network path, e.g. <code>\\MY-PC\addins</code>.</li>
+          <li>In PowerPoint: <b>File › Options › Trust Center › Trust Center Settings › Trusted Add-in Catalogs</b>. Add the network path, tick <b>Show in Menu</b>, restart PowerPoint.</li>
+          <li><b>Home › Add-ins › More add-ins › Shared folder</b>, choose DATUM. Excel works the same way.</li>
+        </ol>
+      </div>
+      <p>Needs Microsoft 365 (version 2504 or later on Windows, 16.96 or later on Mac) or Office on the web.</p>
+
+      <h2>How you use it</h2>
+      <ol>
+        <li><b>Pick a chart</b> in the DATUM pane, or paste cells copied from Excel.</li>
+        <li><b>Type or paste your numbers</b> in the datasheet. The preview updates as you type.</li>
+        <li><b>Format it</b>: title, number format (k, m, bn), axes, legend and colours. Click a bar to colour it.</li>
+        <li><b>Insert</b> with one click (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). Select the chart on the slide later to change it.</li>
+        <li><b>Keep it in sync with Excel</b>: link a workbook, change numbers in Excel, save, then click <b>Update</b>.</li>
+      </ol>
+
+      <footer>
+        Apache 2.0 · <a href="https://github.com/RasmRo/DATUM">Source code</a> · DATUM is independent and not affiliated with think-cell or Microsoft.
+      </footer>
+    </main>
+  </body>
+</html>

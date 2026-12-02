@@ -1,6 +1,6 @@
-# Publishes the add-in (static files only, no server) to GitHub Pages.
+# Publishes the add-in and its install page (static files only, no server) to GitHub Pages.
 # Enable once: Settings > Pages > Source: GitHub Actions.
-name: Deploy add-in
+name: Deploy add-in and install page
 
 on:
   push:
@@ -41,7 +41,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}manifest.xml
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
