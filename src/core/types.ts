@@ -217,7 +217,17 @@ export type Node =
       start?: LineEnd;
       end?: LineEnd;
     }
-  | { kind: 'path'; points: Array<[number, number]>; closed: boolean; fill?: string; stroke?: string; width?: number; ref?: PointRef }
+  | {
+      kind: 'path';
+      points: Array<[number, number]>;
+      closed: boolean;
+      fill?: string;
+      stroke?: string;
+      width?: number;
+      ref?: PointRef;
+      /** The same shape as a PowerPoint preset, for renderers that can't draw free-form paths. */
+      preset?: 'diamond';
+    }
   | {
       kind: 'text';
       x: number;

@@ -4,6 +4,7 @@
  */
 import type { Frame, Node, Scene } from '../core/types.ts';
 import { escapeXml } from '../ooxml/xml.ts';
+import { ANCHOR } from './native.ts';
 
 const EMU = 12700;
 const e = (pt: number) => Math.round(pt * EMU);
@@ -34,14 +35,32 @@ export interface GroupOptions {
 export function groupXml(scene: Scene, opts: GroupOptions): string {
   const { x: ox, y: oy } = opts.frame;
   const moved = scene.nodes.map((n) => offset(n, ox, oy));
-  const shapes = moved.map((n, i) => shapeXml(n, opts.firstId + 1 + i, scene.font)).join('');
-  const b = bounds(moved, { x: ox, y: oy, w: scene.w, h: scene.h });
-  const xfrm = `<a:off x="${e(b.x)}" y="${e(b.y)}"/><a:ext cx="${e(b.w)}" cy="${e(b.h)}"/>`;
+  const area = { x: ox, y: oy, w: scene.w, h: scene.h };
+  // An invisible rectangle marks the frame, so the task pane can tell where
+  // the chart is after the user moved or resized the group (see native.ts).
+  const anchor = sp(opts.firstId + 1, ANCHOR, `${xfrm(area)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>`);
+  const shapes = anchor + moved.map((n, i) => shapeXml(n, opts.firstId + 2 + i, scene.font)).join('');
+  const b = bounds(moved, area);
+  const xfrmXml = `<a:off x="${e(b.x)}" y="${e(b.y)}"/><a:ext cx="${e(b.w)}" cy="${e(b.h)}"/>`;
   return (
     `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="${opts.firstId}" name="${escapeXml(opts.name)}"/><p:cNvGrpSpPr/>` +
     `<p:nvPr><p:custDataLst><p:tags r:id="${opts.tagRelId}"/></p:custDataLst></p:nvPr></p:nvGrpSpPr>` +
-    `<p:grpSpPr><a:xfrm>${xfrm}${xfrm.replace('a:off', 'a:chOff').replace('a:ext', 'a:chExt')}</a:xfrm></p:grpSpPr>` +
+    `<p:grpSpPr><a:xfrm>${xfrmXml}${xfrmXml.replace('a:off', 'a:chOff').replace('a:ext', 'a:chExt')}</a:xfrm></p:grpSpPr>` +
     `${shapes}</p:grpSp>`
+  );
+}
+
+/**
+ * Bounding box of a chart group: the frame plus anything drawn outside it.
+ *
+ * Args:
+ *   scene: The chart drawing, relative to the frame.
+ *   frame: Where the frame sits on the slide.
+ */
+export function chartBounds(scene: Scene, frame: Frame): Frame {
+  return bounds(
+    scene.nodes.map((n) => offset(n, frame.x, frame.y)),
+    { x: frame.x, y: frame.y, w: scene.w, h: scene.h },
   );
 }
 
@@ -85,7 +104,7 @@ function ln(color: string | undefined, width = 0.75, extra = ''): string {
 
 function sp(id: number, name: string, spPr: string, txBody = '', txBox = false): string {
   return (
-    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${name} ${id}"/><p:cNvSpPr${txBox ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr>` +
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${escapeXml(name)}"/><p:cNvSpPr${txBox ? ' txBox="1"' : ''}/><p:nvPr/></p:nvSpPr>` +
     `<p:spPr>${spPr}</p:spPr>${txBody}</p:sp>`
   );
 }
@@ -95,10 +114,10 @@ function shapeXml(n: Node, id: number, font: string): string {
     case 'rect': {
       const r = n.radius ? Math.min(50000, Math.round((n.radius / Math.max(0.01, Math.min(n.w, n.h))) * 100000)) : 0;
       const geom = r ? `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${r}"/></a:avLst></a:prstGeom>` : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
-      return sp(id, n.name ?? 'Rectangle', `${xfrm(n)}${geom}${fill(n.fill)}${ln(n.stroke)}`);
+      return sp(id, `${n.name ?? 'Rectangle'} ${id}`, `${xfrm(n)}${geom}${fill(n.fill)}${ln(n.stroke)}`);
     }
     case 'ellipse':
-      return sp(id, 'Oval', `${xfrm(n)}<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>${fill(n.fill)}${ln(n.stroke)}`);
+      return sp(id, `Oval ${id}`, `${xfrm(n)}<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>${fill(n.fill)}${ln(n.stroke)}`);
     case 'line': {
       const flip = `${n.x2 < n.x1 ? ' flipH="1"' : ''}${n.y2 < n.y1 ? ' flipV="1"' : ''}`;
       const ends = `${n.dash ? '<a:prstDash val="dash"/>' : ''}${n.start === 'arrow' ? '<a:headEnd type="triangle" w="med" len="med"/>' : ''}${n.end === 'arrow' ? '<a:tailEnd type="triangle" w="med" len="med"/>' : ''}`;
@@ -116,7 +135,7 @@ function shapeXml(n: Node, id: number, font: string): string {
       const geom =
         `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/>` +
         `<a:pathLst><a:path w="${w}" h="${h}"${n.closed ? '' : ' fill="none"'}>${d}</a:path></a:pathLst></a:custGeom>`;
-      return sp(id, 'Freeform', `${xfrm(b)}${geom}${fill(n.closed ? n.fill : undefined)}${ln(n.stroke, n.width, '<a:round/>')}`);
+      return sp(id, `Freeform ${id}`, `${xfrm(b)}${geom}${fill(n.closed ? n.fill : undefined)}${ln(n.stroke, n.width, '<a:round/>')}`);
     }
     case 'text': {
       const pad = e(n.fill ? n.size * 0.5 : n.size * 0.2);
@@ -134,7 +153,7 @@ function shapeXml(n: Node, id: number, font: string): string {
               `${fill(n.color)}<a:latin typeface="${face}"/><a:cs typeface="${face}"/></a:rPr><a:t>${escapeXml(line)}</a:t></a:r></a:p>`,
           )
           .join('')}</p:txBody>`;
-      return sp(id, 'Label', `${xfrm(n)}${geom}${fill(n.fill)}${ln(n.stroke)}`, body, true);
+      return sp(id, `Label ${id}`, `${xfrm(n)}${geom}${fill(n.fill)}${ln(n.stroke)}`, body, true);
     }
   }
 }

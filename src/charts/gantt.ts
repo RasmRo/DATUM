@@ -71,7 +71,7 @@ export function layoutGantt(ctx: Ctx, area: Box): void {
     } else {
       const s = Math.min(rowH * 0.6, fs * 1.4) / 2;
       const cx = x(t(k.start) + DAY / 2);
-      ctx.nodes.push({ kind: 'path', points: [[cx, cy - s], [cx + s, cy], [cx, cy + s], [cx - s, cy]], closed: true, fill: color });
+      ctx.nodes.push({ kind: 'path', points: [[cx, cy - s], [cx + s, cy], [cx, cy + s], [cx - s, cy]], closed: true, fill: color, preset: 'diamond' });
       right = cx + s;
     }
     if (k.note) label(ctx, k.note, right + fs * 0.4, cy, { align: 'l', size: fs * 0.9, color: theme.colors.muted });
