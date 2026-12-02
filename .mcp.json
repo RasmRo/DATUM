@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "datum": {
+      "command": "node",
+      "args": ["src/cli/main.ts", "mcp"]
+    }
+  }
+}

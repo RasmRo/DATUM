@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "datum": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["src/cli/main.ts", "mcp"]
+    }
+  }
+}
