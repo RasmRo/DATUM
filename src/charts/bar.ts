@@ -2,28 +2,8 @@
  * Column and bar charts: clustered, stacked and 100% stacked, vertical
  * (columns) or horizontal (bars).
  */
-import {
-  axes,
-  baseline,
-  type Box,
-  categoryLabels,
-  categorySpace,
-  type Ctx,
-  decorations,
-  decorationSpace,
-  fitText,
-  fmt,
-  insideLabel,
-  label,
-  legend,
-  linear,
-  pct,
-  pointColor,
-  seriesColors,
-  textWidth,
-  valueRange,
-  valueScale,
-} from './common.ts';
+import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, linear, valueRange, valueScale } from './axes.ts';
+import { axes, type Box, type Ctx, fitText, fmt, insideLabel, label, legend, pct, pointColor, seriesColors, textWidth } from './common.ts';
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 

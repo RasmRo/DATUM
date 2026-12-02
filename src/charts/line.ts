@@ -2,22 +2,8 @@
  * Line charts and stacked / 100% area charts.
  */
 import { contrastText } from '../core/theme.ts';
-import {
-  baseline,
-  type Box,
-  categoryLabels,
-  categorySpace,
-  type Ctx,
-  decorations,
-  decorationSpace,
-  fmt,
-  label,
-  legend,
-  pct,
-  pointColor,
-  seriesColors,
-  valueScale,
-} from './common.ts';
+import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, valueScale } from './axes.ts';
+import { type Box, type Ctx, fmt, label, legend, pct, pointColor, seriesColors } from './common.ts';
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 

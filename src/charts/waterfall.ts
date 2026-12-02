@@ -5,18 +5,8 @@
  * `"="` draws a (sub)total of everything before it.
  */
 import { resolveColor } from '../core/theme.ts';
-import {
-  baseline,
-  type Box,
-  categoryLabels,
-  categorySpace,
-  type Ctx,
-  decorations,
-  decorationSpace,
-  fmt,
-  label,
-  valueScale,
-} from './common.ts';
+import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, valueScale } from './axes.ts';
+import { type Box, type Ctx, fmt, label } from './common.ts';
 
 /** One bar of the bridge: the level it starts and ends at. */
 interface Step {

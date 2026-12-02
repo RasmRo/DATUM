@@ -5,7 +5,8 @@
  *   totals, or `spec.widths` when given.
  * - `stacked`: heights are absolute values; widths come from `spec.widths`.
  */
-import { axes, type Box, categoryLabels, categorySpace, type Ctx, fmt, insideLabel, label, pct, pointColor, seriesColors, textWidth } from './common.ts';
+import { categoryLabels, categorySpace } from './axes.ts';
+import { axes, type Box, type Ctx, fmt, insideLabel, label, pct, pointColor, seriesColors, textWidth } from './common.ts';
 
 /**
  * Lays out a Mekko chart.
