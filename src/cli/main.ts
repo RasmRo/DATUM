@@ -42,6 +42,13 @@ Agents
   schema                                    JSON Schema of the chart spec
   mcp                                       Run as an MCP server on stdio
 
+DATUM Desktop (live Excel links, in-place updates; Windows and macOS)
+  install [--port N] [--theme t.json]       Set up for this user: certificate, PowerPoint
+                                            and Excel add-in, start at sign-in
+  uninstall                                 Remove all of that again
+  status                                    What is installed and running
+  serve [--port N]                          Run the local server in the foreground
+
 Options: -h, --help   -v, --version`;
 
 /**
@@ -66,6 +73,7 @@ async function main(argv: string[]): Promise<void> {
       'no-link': { type: 'boolean' },
       transpose: { type: 'boolean' },
       link: { type: 'string' },
+      port: { type: 'string' },
       output: { type: 'string', short: 'o' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
@@ -139,6 +147,17 @@ async function main(argv: string[]): Promise<void> {
     case 'mcp': {
       const { serve } = await import('../mcp/server.ts');
       return serve(VERSION);
+    }
+    case 'install':
+    case 'uninstall':
+    case 'status':
+    case 'serve': {
+      const desktop = await import('../desktop/install.ts');
+      const port = o.port ? Number(o.port) : undefined;
+      if (port !== undefined && !(port > 0 && port < 65536)) throw new Error('--port must be a number between 1 and 65535');
+      if (cmd === 'serve') return desktop.serve(port ?? desktop.DEFAULT_PORT, VERSION);
+      if (cmd === 'install') return out(await desktop.install({ port, theme: o.theme, version: VERSION, log: (l) => process.stderr.write(`${l}\n`) }));
+      return out(cmd === 'status' ? await desktop.status(port) : await desktop.uninstall(port));
     }
     default:
       throw new Error(`Unknown command "${cmd}". Run: datum --help`);

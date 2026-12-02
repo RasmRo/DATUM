@@ -106,14 +106,15 @@ export const CHART_SCHEMA = {
     data: {
       type: 'object',
       required: ['source'],
-      description: 'Link to a file relative to the deck; refreshed by `datum refresh`.',
+      description: 'Link to an Excel/CSV file; refreshed by `datum refresh`, or live by DATUM Desktop.',
       properties: {
-        source: { type: 'string' },
+        source: { type: 'string', description: 'Path relative to the deck, absolute path, or the OneDrive/SharePoint URL of the workbook.' },
         sheet: { type: 'string' },
         range: { type: 'string' },
         name: { type: 'string', description: 'Named range in the workbook; preferred over sheet/range.' },
         transpose: { type: 'boolean' },
         updated: { type: 'string', description: 'Set automatically after each refresh.' },
+        auto: { type: 'boolean', description: 'DATUM Desktop redraws the chart when the data changes (default true).' },
       },
     },
     frame: {

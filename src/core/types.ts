@@ -55,9 +55,12 @@ export type Decoration =
   | { type: 'difference'; from: number; to: number }
   | { type: 'valueLine'; value: number; label?: string };
 
-/** Link to an external data source, refreshed by `datum refresh`. */
+/** Link to an external data source, refreshed by `datum refresh` or DATUM Desktop. */
 export interface DataLink {
-  /** Path relative to the deck, e.g. `data/sales.xlsx` or `sales.csv`. */
+  /**
+   * The workbook: a path relative to the deck (`data/sales.xlsx`), an
+   * absolute path, or the OneDrive/SharePoint URL Excel reports.
+   */
   source: string;
   /** Worksheet name (xlsx only); defaults to the first sheet. */
   sheet?: string;
@@ -69,6 +72,11 @@ export interface DataLink {
   transpose?: boolean;
   /** ISO timestamp of the last successful update. */
   updated?: string;
+  /**
+   * With DATUM Desktop: redraw the chart as soon as the data changes in
+   * Excel (or the file is saved). Default true; false waits for "Update".
+   */
+  auto?: boolean;
 }
 
 /** Label options. */

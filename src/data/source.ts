@@ -51,11 +51,30 @@ export function readTable(bytes: Uint8Array, filename: string, ref: TableRef = {
  */
 export function applyLink(spec: ChartSpec, bytes: Uint8Array): ChartSpec {
   const link = spec.data as DataLink;
-  const data = tableToData(readTable(bytes, link.source, link), spec.type, link.transpose);
+  return applyTable(spec, readTable(bytes, link.source, link));
+}
+
+/**
+ * Returns a copy of `spec` with its data replaced by `table` (e.g. cells sent
+ * live from Excel).
+ *
+ * Args:
+ *   spec: Chart spec with a `data` link.
+ *   table: Categories in the first row, one series per row (or per column
+ *     when the link is transposed).
+ *
+ * Returns:
+ *   The updated spec with `data.updated` set. Colours, per-value colours and
+ *   line/column choices are kept by series name.
+ */
+export function applyTable(spec: ChartSpec, table: Table): ChartSpec {
+  const link = spec.data as DataLink;
+  const data = tableToData(table, spec.type, link.transpose);
   const before = new Map((spec.series ?? []).map((s) => [s.name, s]));
   data.series?.forEach((s) => {
     const old = before.get(s.name);
     if (old?.color) s.color = old.color;
+    if (old?.type) s.type = old.type;
     if (old?.pointColors) s.pointColors = old.pointColors.slice(0, s.values.length);
   });
   return { ...spec, ...data, data: { ...link, updated: new Date().toISOString() } };

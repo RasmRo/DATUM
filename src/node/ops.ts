@@ -12,6 +12,7 @@ import type { ChartSpec, ChartType, DataLink, DeepPartial, Theme } from '../core
 import { applyLink, rangeName, readTable } from '../data/source.ts';
 import { specToTable, tableToData, toDelimited } from '../data/table.ts';
 import { tableRange, writeXlsx } from '../data/xlsx.ts';
+import { resolveSource } from '../desktop/paths.ts';
 import { type ChartRef, Deck } from '../pptx/deck.ts';
 import { toSvg } from '../render/svg.ts';
 
@@ -97,7 +98,7 @@ export function setChart(path: string, spec: ChartSpec, opts: { slide?: number; 
   let slide = opts.slide;
   const exists = spec.id && deck.chart(spec.id);
   if (!slide && !exists) slide = deck.addSlide(opts.title);
-  const linked = spec.data ? applyLink(spec, readFileSync(resolve(dirname(path), spec.data.source))) : spec;
+  const linked = spec.data ? applyLink(spec, readLinked(path, spec.data.source)) : spec;
   const ref = deck.upsertChart(linked, slide);
   saveDeck(path, deck);
   return ref;
@@ -148,7 +149,7 @@ export function refresh(path: string): Array<{ id: string; status: string }> {
     .filter((c) => c.spec.data)
     .map(({ id, spec }) => {
       try {
-        deck.upsertChart(applyLink(spec, readFileSync(resolve(dirname(path), (spec.data as DataLink).source))));
+        deck.upsertChart(applyLink(spec, readLinked(path, (spec.data as DataLink).source)));
         return { id, status: 'ok' };
       } catch (e) {
         return { id, status: (e as Error).message };
@@ -156,6 +157,16 @@ export function refresh(path: string): Array<{ id: string; status: string }> {
     });
   saveDeck(path, deck);
   return results;
+}
+
+/**
+ * Reads a chart's linked file: relative to the deck, by absolute path, or via
+ * the local OneDrive/SharePoint folder for workbook URLs.
+ */
+function readLinked(deckPath: string, source: string): Uint8Array {
+  const file = resolveSource(source, resolve(deckPath));
+  if (!file) throw new Error(`Linked file not found: ${source}`);
+  return readFileSync(file);
 }
 
 /** Stores a theme in the deck and re-renders all charts. */
