@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ChartSpec } from '../src/core/types.ts';
 import { Deck } from '../src/pptx/deck.ts';
-import { els, NS } from '../src/pptx/xml.ts';
+import { els, NS } from '../src/ooxml/xml.ts';
 
 const bar: ChartSpec = { id: 'sales', type: 'bar', categories: ['a', 'b'], series: [{ name: 's', values: [1, 2] }] };
 

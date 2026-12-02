@@ -12,8 +12,8 @@ import { DEFAULT_THEME, mergeTheme } from '../core/theme.ts';
 import type { ChartSpec, DeepPartial, Frame, Theme } from '../core/types.ts';
 import { blankDeck, slideXml } from './blank.ts';
 import { groupXml } from './drawingml.ts';
-import { Package, REL } from './package.ts';
-import { children, els, fragment, NS, parseXml } from './xml.ts';
+import { Package, REL } from '../ooxml/package.ts';
+import { children, els, fragment, NS, parseXml } from '../ooxml/xml.ts';
 
 export const CHART_TAG = 'DATUM';
 export const THEME_TAG = 'DATUM_THEME';

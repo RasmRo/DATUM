@@ -3,7 +3,7 @@
  * editable shapes.
  */
 import type { Frame, Node, Scene } from '../core/types.ts';
-import { escapeXml } from './xml.ts';
+import { escapeXml } from '../ooxml/xml.ts';
 
 const EMU = 12700;
 const e = (pt: number) => Math.round(pt * EMU);
