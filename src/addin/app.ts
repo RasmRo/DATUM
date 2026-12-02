@@ -2,7 +2,8 @@
  * DATUM task pane.
  *
  * - In PowerPoint: insert gallery, paste from Excel, live preview with
- *   click-to-colour, datasheet with Excel link, Format tab, themes.
+ *   click-to-colour, datasheet with Excel link, Format tab, themes. With
+ *   DATUM Desktop, linked charts follow Excel live (see live.ts).
  * - In Excel: turn the selected range into a linked chart for PowerPoint.
  * - In a plain browser: a playground that downloads a .pptx.
  */
@@ -12,14 +13,16 @@ import { DEFAULT_THEME, mergeTheme, resolveColor } from '../core/theme.ts';
 import type { ChartSpec, DeepPartial, PointRef, Theme } from '../core/types.ts';
 import { Deck } from '../pptx/deck.ts';
 import { toSvg } from '../render/svg.ts';
+import { connectDesktop, type Desktop } from './desktop.ts';
 import { excelPane, excelReady } from './excel.ts';
 import { baseName } from './files.ts';
 import { formatControls, pointEditor } from './format.ts';
 import { renderGrid } from './grid.ts';
-import { linkBar, loadSources, pasteBox } from './link.ts';
-import { deckCharts, deckTheme, officeReady, onSelectionChange, rewriteCharts, saveDeckTheme, selectedChart, writeChart } from './office.ts';
+import { type LinkEnv, linkBar, loadSources, pasteBox, STATE_TEXT, stateDot } from './link.ts';
+import { LiveLinks } from './live.ts';
+import { deckCharts, deckTheme, officeReady, onSelectionChange, rewriteCharts, saveDeckTheme, selectedChart, showChart, writeChart } from './office.ts';
 import { PRESETS } from './presets.ts';
-import { ago, button, cap, download, h } from './ui.ts';
+import { ago, button, cap, download, h, toggle } from './ui.ts';
 
 type Tab = 'data' | 'format' | 'json';
 
@@ -35,6 +38,13 @@ const state = {
   /** Whether the open presentation already stores a theme. */
   deckHasTheme: false,
   view: 'home' as 'home' | 'edit' | 'theme',
+  /** DATUM Desktop, when it serves this pane. */
+  desktop: null as Desktop | null,
+  live: null as LiveLinks | null,
+  /** The presentation's path or URL. */
+  doc: '',
+  /** Redraws the parts of the current view that show link status. */
+  linkView: null as (() => void) | null,
 };
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -57,7 +67,17 @@ async function init(): Promise<void> {
   state.deckHasTheme = Object.keys(stored).length > 0;
   state.theme = state.deckHasTheme ? stored : state.company;
   if (state.office) {
-    onSelectionChange(() => void syncSelection());
+    state.doc = Office.context.document.url ?? '';
+    state.desktop = await connectDesktop('powerpoint', state.doc);
+    if (state.desktop) startLive(state.desktop);
+    let rescan = 0;
+    onSelectionChange(() => {
+      void syncSelection();
+      state.desktop?.active();
+      // Charts may have been pasted, copied or deleted: re-read links when idle.
+      clearTimeout(rescan);
+      rescan = window.setTimeout(() => void state.live?.scan(), 2500);
+    });
     await syncSelection();
   } else if (typeof Office !== 'undefined' && Office.context?.host) {
     status('This Office version is too old for DATUM (needs Microsoft 365, 2025 or later).', true);
@@ -91,6 +111,7 @@ function edit(spec: ChartSpec | null, isNew = false): void {
 
 function show(view: typeof state.view): void {
   state.view = view;
+  state.linkView = null;
   document.documentElement.style.setProperty('--accent', resolveColor(fullTheme(), 'accent1'));
   const main = $('main');
   if (view === 'theme') main.replaceChildren(themeView());
@@ -120,7 +141,10 @@ function homeView(): HTMLElement {
     return b;
   });
   const linked = h('div', { class: 'linked-list' });
-  if (state.office) void fillLinked(linked);
+  if (state.live) {
+    state.linkView = () => liveList(linked);
+    liveList(linked);
+  } else if (state.office) void fillLinked(linked);
   const intro = state.office
     ? h(
         'ol',
@@ -158,6 +182,71 @@ async function fillLinked(root: HTMLElement): Promise<void> {
       ),
     ),
   );
+}
+
+/**
+ * Starts live links: charts follow Excel, and charts sent from Excel are
+ * inserted on the current slide.
+ */
+function startLive(desktop: Desktop): void {
+  state.live = new LiveLinks(desktop, {
+    theme: () => state.theme,
+    busy: (id) => dirty() && state.spec?.id === id,
+    status,
+    changed: (redrawn) => {
+      const mine = redrawn.find((s) => s.id === state.spec?.id);
+      if (mine && !dirty()) {
+        state.spec = normalizeSpec(mine);
+        state.saved = JSON.stringify(state.spec);
+        return show('edit');
+      }
+      state.linkView?.();
+    },
+  });
+  desktop.on((e) => {
+    if (e.type === 'insert') void insertFromExcel(e.spec);
+  });
+}
+
+/** Inserts a chart sent from DATUM in Excel on the current slide. */
+async function insertFromExcel(spec: ChartSpec): Promise<void> {
+  try {
+    status('Inserting chart from Excel…');
+    await pinTheme();
+    const stored = await writeChart(spec, state.theme);
+    edit(stored);
+    status('Chart from Excel inserted on this slide. It updates as the cells change.');
+    await state.live?.scan();
+  } catch (e) {
+    status((e as Error).message, true);
+  }
+}
+
+/** The deck's linked charts with their live status (DATUM Desktop). */
+function liveList(root: HTMLElement): void {
+  const live = state.live!;
+  if (!live.charts.length) return void root.replaceChildren();
+  const pending = live.charts.filter((c) => c.pending).length;
+  const all = button(`Update ${pending}`, () => live.update(), 'secondary', 'Apply the new data from Excel to these charts');
+  all.hidden = !pending;
+  const rows = live.charts.map((c) => {
+    const d = c.spec.data!;
+    const name = c.spec.title || `${cap(c.spec.type)} chart`;
+    const what = c.pending ? 'update available' : (c.error ?? STATE_TEXT[c.state]);
+    const update = button('Update', () => live.update(c.spec.id), 'ghost', 'Apply the new data from Excel');
+    update.hidden = !c.pending;
+    const auto = toggle('Auto', d.auto !== false, (on) => void live.setAuto(c.spec.id!, on), 'Update automatically when the data changes');
+    const open = button('Open', () => void state.desktop!.open(d.source, state.doc).catch((e: Error) => status(e.message, true)), 'ghost', `Open ${baseName(d.source)} in Excel`);
+    const go = button('Show', () => void showChart(c.spec.id!), 'ghost', 'Select this chart');
+    return h(
+      'div',
+      { class: 'linked-item live' },
+      h('div', { class: 'row' }, stateDot(c), h('span', {}, name)),
+      h('span', { class: 'muted', title: d.source }, `slide ${c.slide} · ${baseName(d.source)} · ${what}`),
+      h('div', { class: 'row wrap tools' }, update, auto, open, go),
+    );
+  });
+  root.replaceChildren(h('div', { class: 'row between' }, h('h3', {}, `Data links (${live.charts.length})`), all), ...rows);
 }
 
 async function updateAll(specs: ChartSpec[]): Promise<void> {
@@ -205,10 +294,18 @@ function editView(): HTMLElement {
   };
   const renderTab = () => {
     const s = state.spec!;
+    state.linkView = null;
     if (state.tab === 'data') {
       const grid = h('div', {});
       renderGrid(grid, s, (x) => update(x));
-      body.replaceChildren(linkBar(() => state.spec!, (x) => update(x, true), status), grid);
+      let bar = linkBar(() => state.spec!, (x) => update(x, true), status, linkEnv());
+      // Link status changes (Excel opened or closed, new data) redraw only the bar.
+      state.linkView = () => {
+        const next = linkBar(() => state.spec!, (x) => update(x, true), status, linkEnv());
+        bar.replaceWith(next);
+        bar = next;
+      };
+      body.replaceChildren(bar, grid);
     } else if (state.tab === 'format') body.replaceChildren(formatControls(s, fullTheme(), (x) => update(x, true)));
     else body.replaceChildren(jsonEditor(s, (x) => update(x)));
   };
@@ -260,21 +357,33 @@ async function commit(): Promise<void> {
   if (!spec) return;
   try {
     if (!state.office) return downloadDeck(spec);
-    status('Updating slide…');
-    // The first chart pins the company theme into the deck, so the CLI and
-    // colleagues without the same add-in configuration render it identically.
-    if (!state.deckHasTheme && Object.keys(state.theme).length) {
-      await saveDeckTheme(state.theme);
-      state.deckHasTheme = true;
-    }
+    const inserting = !state.saved;
+    status(inserting ? 'Inserting chart…' : 'Updating chart…');
+    await pinTheme();
     const stored = await writeChart(spec, state.theme);
     state.spec = stored;
     state.saved = JSON.stringify(stored);
-    status('Chart updated.');
+    status(inserting ? 'Chart inserted. Select it on the slide later to edit it.' : 'Chart updated.');
     show('edit');
+    await state.live?.scan();
   } catch (e) {
     status((e as Error).message, true);
   }
+}
+
+/**
+ * Stores the company theme in the deck with its first chart, so the CLI and
+ * colleagues without the same add-in configuration render it identically.
+ */
+async function pinTheme(): Promise<void> {
+  if (state.deckHasTheme || !Object.keys(state.theme).length) return;
+  await saveDeckTheme(state.theme);
+  state.deckHasTheme = true;
+}
+
+/** What the link controls need. */
+function linkEnv(): LinkEnv {
+  return { desktop: state.desktop, live: state.live, doc: state.doc, commit };
 }
 
 function downloadDeck(spec: ChartSpec): void {

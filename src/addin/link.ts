@@ -1,20 +1,49 @@
 /**
  * Excel <-> PowerPoint data links in the PowerPoint task pane.
  *
- * - Excel to PowerPoint: link a chart to a workbook (named range, or sheet
- *   and range), then "Update" re-reads the saved file. A chart copied from
- *   DATUM in Excel arrives already linked.
- * - PowerPoint to Excel: copy the datasheet (paste into any sheet) or export
- *   it as a new linked workbook to edit in Excel.
+ * With DATUM Desktop, links are live: charts follow the linked cells while
+ * Excel is open and the saved workbook otherwise, and "Edit in Excel" opens a
+ * chart's data as a linked workbook. Without it, links work through files:
+ * "Update from Excel" re-reads the saved workbook, and data goes to Excel by
+ * export or the clipboard.
  */
+import { newId } from '../core/spec.ts';
 import type { ChartSpec, DataLink } from '../core/types.ts';
-import { applyLink, rangeName, readTable } from '../data/source.ts';
+import { baseName } from '../data/links.ts';
+import { applyLink, applyTable, rangeName, readTable } from '../data/source.ts';
 import { specFromClipboard, specToTable, tableToData, toDelimited } from '../data/table.ts';
 import { readXlsx, tableRange, writeXlsx } from '../data/xlsx.ts';
-import { baseName, openFile, readLinked, remember, saveFile } from './files.ts';
-import { ago, button, copyText, h, select, textInput } from './ui.ts';
+import type { Desktop } from './desktop.ts';
+import { openFile, readLinked, remember, saveFile } from './files.ts';
+import type { ChartLink, LinkState, LiveLinks } from './live.ts';
+import { ago, button, copyText, h, select, textInput, toggle } from './ui.ts';
 
 type Status = (text: string, error?: boolean) => void;
+
+/** What the link controls need from the pane. */
+export interface LinkEnv {
+  desktop: Desktop | null;
+  live: LiveLinks | null;
+  /** The presentation's path or URL. */
+  doc: string;
+  /** Saves the edited chart to the slide (so a new link takes effect). */
+  commit: () => Promise<void>;
+}
+
+/** Plain-language link states. */
+export const STATE_TEXT: Record<LinkState, string> = {
+  live: 'live from Excel',
+  file: 'from the saved workbook',
+  missing: 'workbook not found',
+  error: 'error',
+  unknown: 'checking…',
+};
+
+/** A status dot for a linked chart. */
+export function stateDot(c: Pick<ChartLink, 'state' | 'pending'>): HTMLElement {
+  const cls = c.pending ? 'pending' : c.state;
+  return h('span', { class: `state ${cls}`, title: c.pending ? 'New data in Excel' : STATE_TEXT[c.state] });
+}
 
 /**
  * The data source bar above the datasheet.
@@ -24,38 +53,89 @@ type Status = (text: string, error?: boolean) => void;
  *     since the datasheet changes it without redrawing this bar).
  *   change: Receives an updated copy.
  *   status: Shows a message in the status line.
+ *   env: DATUM Desktop connection and live link state.
  *
  * Returns:
  *   The bar element.
  */
-export function linkBar(current: () => ChartSpec, change: (s: ChartSpec) => void, status: Status): HTMLElement {
+export function linkBar(current: () => ChartSpec, change: (s: ChartSpec) => void, status: Status, env: LinkEnv): HTMLElement {
   const panel = h('div', { class: 'link-panel' });
   const copy = button('Copy data', () => void copyData(current(), status), 'ghost', 'Copy the datasheet; paste it into Excel with Ctrl+V');
-  const exportBtn = button('Export to Excel…', () => void exportExcel(current(), change, status), 'ghost', 'Save the data as a workbook linked to this chart');
+  const pick = button('Link Excel file…', () => void chooseLink(panel, current(), change, status), 'ghost', 'Use data from an Excel or CSV file');
 
   const d = current().data;
   if (!d) {
-    const link = button('Link Excel file…', () => void chooseLink(panel, current(), change, status), 'ghost', 'Use data from an Excel or CSV file');
-    return h('div', { class: 'link' }, h('div', { class: 'row wrap tools' }, link, copy, exportBtn), panel);
+    if (env.desktop) {
+      const edit = button('Edit in Excel', () => void editInExcel(current(), change, status, env), 'secondary', 'Save the data as a workbook next to this presentation, linked to this chart, and open it');
+      return h(
+        'div',
+        { class: 'link' },
+        h('div', { class: 'row wrap tools' }, edit, pick, copy),
+        panel,
+        h('p', { class: 'hint' }, 'Or select cells in Excel, open DATUM there and click Send to PowerPoint.'),
+      );
+    }
+    const exportBtn = button('Export to Excel…', () => void exportExcel(current(), change, status), 'ghost', 'Save the data as a workbook linked to this chart');
+    return h('div', { class: 'link' }, h('div', { class: 'row wrap tools' }, pick, copy, exportBtn), panel);
   }
 
   const where = d.name ?? [d.sheet, d.range].filter(Boolean).join(' ');
-  const update = button('Update from Excel', () => void updateOne(current(), change, status), 'secondary', 'Read the saved workbook again');
   const unlink = button('Unlink', () => change({ ...current(), data: undefined }), 'ghost', 'Keep the numbers, remove the link');
+  const source = (state: string) =>
+    h(
+      'div',
+      { class: 'source', title: `${d.source}${where ? ` · ${where}` : ''}` },
+      h('strong', {}, baseName(d.source)),
+      h('span', { class: 'muted' }, ` ${where ? `· ${where} ` : ''}· ${state}`),
+    );
+
+  if (!env.desktop) {
+    const update = button('Update from Excel', () => void updateOne(current(), change, status), 'secondary', 'Read the saved workbook again');
+    return h(
+      'div',
+      { class: 'link linked' },
+      h('div', { class: 'row between' }, source(`updated ${ago(d.updated)}`), update),
+      h('div', { class: 'row wrap tools' }, copy, unlink),
+      h('p', { class: 'hint' }, 'Edit the numbers in Excel and save (Ctrl+S), then click Update from Excel.'),
+      panel,
+    );
+  }
+
+  const live = env.live?.charts.find((c) => c.spec.id === current().id);
+  const state = live?.error ?? (live ? STATE_TEXT[live.state] : 'not on a slide yet');
+  const open = button('Open in Excel', () => void env.desktop!.open(d.source, env.doc).catch((e: Error) => status(e.message, true)), 'ghost', d.source);
+  const auto = toggle('Update automatically', d.auto !== false, (on) => change({ ...current(), data: { ...current().data!, auto: on } }), 'Redraw the chart as soon as the data changes in Excel');
+  const apply =
+    live?.pending && live.table
+      ? button('Use new data', () => change(applyTable(current(), live.table!)), 'secondary', 'Take the new numbers from Excel into this chart')
+      : null;
   return h(
     'div',
     { class: 'link linked' },
-    h(
-      'div',
-      { class: 'row between' },
-      h('div', { class: 'source', title: `${d.source}${where ? ` · ${where}` : ''}` }, h('strong', {}, baseName(d.source)), h('span', { class: 'muted' }, ` ${where ? `· ${where} ` : ''}· updated ${ago(d.updated)}`)),
-      update,
-    ),
-    h('div', { class: 'row wrap tools' }, copy, exportBtn, unlink),
-    h('p', { class: 'hint' }, 'Edit the numbers in Excel and save (Ctrl+S), then click Update from Excel.'),
-    panel,
+    h('div', { class: 'row between' }, h('div', { class: 'row' }, live ? stateDot(live) : '', source(state)), apply ?? open),
+    h('div', { class: 'row wrap tools' }, auto, ...(apply ? [open] : []), copy, unlink),
+    h('p', { class: 'hint' }, d.auto !== false ? 'Changes in Excel appear here as you type (or when the workbook is saved).' : 'New data from Excel waits until you click Update.'),
   );
 }
+
+/** Saves the chart's data as a linked workbook next to the deck and opens it in Excel. */
+async function editInExcel(spec: ChartSpec, change: (s: ChartSpec) => void, status: Status, env: LinkEnv): Promise<void> {
+  const withId = spec.id ? spec : { ...spec, id: newId() };
+  const table = specToTable(withId);
+  const name = rangeName(withId.id!);
+  const bytes = writeXlsx([{ name: 'Data', rows: table }], { [name]: { sheet: 'Data', range: tableRange(table) } });
+  try {
+    status('Opening in Excel…');
+    const path = await env.desktop!.exportBook(env.doc, `${fileStem(withId)}.xlsx`, bytes, true);
+    change({ ...withId, data: { source: path, name, updated: new Date().toISOString() } });
+    await env.commit();
+    status(`Linked to ${baseName(path)}. Save in Excel (Ctrl+S) to update the chart; open DATUM in Excel for updates as you type.`);
+  } catch (e) {
+    status((e as Error).message, true);
+  }
+}
+
+const fileStem = (spec: ChartSpec) => (spec.title || spec.id || 'chart').replace(/[^\w\- ]+/g, '').trim() || 'chart';
 
 /** Re-reads a chart's linked file and applies the new data. */
 async function updateOne(spec: ChartSpec, change: (s: ChartSpec) => void, status: Status): Promise<void> {
@@ -143,14 +223,14 @@ async function copyData(spec: ChartSpec, status: Status): Promise<void> {
 
 /** Saves the datasheet as a workbook with a named range and links the chart to it. */
 async function exportExcel(spec: ChartSpec, change: (s: ChartSpec) => void, status: Status): Promise<void> {
-  const table = specToTable(spec);
-  const name = rangeName(spec.id!);
+  const withId = spec.id ? spec : { ...spec, id: newId() };
+  const table = specToTable(withId);
+  const name = rangeName(withId.id!);
   const bytes = writeXlsx([{ name: 'Data', rows: table }], { [name]: { sheet: 'Data', range: tableRange(table) } });
-  const suggested = `${(spec.title || spec.id || 'chart').replace(/[^\w\- ]+/g, '').trim() || 'chart'}.xlsx`;
   try {
-    const file = await saveFile(suggested, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    const file = await saveFile(`${fileStem(withId)}.xlsx`, bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     if (!file) return;
-    change({ ...spec, data: { source: file, name, updated: new Date().toISOString() } });
+    change({ ...withId, data: { source: file, name, updated: new Date().toISOString() } });
     status(`Saved ${file}. Edit it in Excel, save, then click Update from Excel.`);
   } catch (e) {
     status((e as Error).message, true);

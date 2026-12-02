@@ -63,6 +63,16 @@ button[disabled] { opacity: 0.45; cursor: not-allowed; }
 .paste strong { font-size: 12px; }
 .linked-list:not(:empty) { padding: 10px 12px; margin-bottom: 12px; background: var(--soft); border-radius: var(--radius); }
 .linked-item { font-size: 12px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.linked-item.live { display: grid; gap: 1px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); white-space: normal; }
+.linked-item.live > span, .linked-item.live > .row > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tools .chip { padding: 3px 9px; font-size: 12px; }
+
+/* Link status: live (green), saved file (blue), new data waiting (amber), problem (red). */
+.state { flex: none; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c4c9cf; }
+.state.live { background: #1a7f37; box-shadow: 0 0 0 3px color-mix(in srgb, #1a7f37 18%, transparent); }
+.state.file { background: #0969da; }
+.state.pending { background: #d97706; }
+.state.missing, .state.error { background: #b42318; }
 
 .row { display: flex; align-items: center; gap: 6px; }
 .row.between { justify-content: space-between; }
@@ -105,6 +115,8 @@ button[disabled] { opacity: 0.45; cursor: not-allowed; }
 .link { margin-bottom: 10px; }
 .link.linked { padding: 8px 10px; background: var(--soft); border-radius: var(--radius); }
 .link .source { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link .row:has(> .state) { min-width: 0; }
+.link button { white-space: nowrap; }
 .link .hint { margin: 4px 0 0; }
 .link-panel:not(:empty) { display: grid; gap: 8px; margin-top: 8px; padding: 8px; background: var(--soft); border-radius: var(--radius); }
 .tools { margin-top: 6px; flex-wrap: wrap; gap: 2px; }

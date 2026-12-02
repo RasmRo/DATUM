@@ -6,6 +6,7 @@
  * file name, so "Update" re-reads the saved workbook in one click. Elsewhere,
  * the user picks the file again; DATUM then checks that the name matches.
  */
+import { baseName } from '../data/links.ts';
 import { h } from './ui.ts';
 
 /** File handle with the permission methods Chromium provides. */
@@ -130,10 +131,7 @@ export async function readLinked(name: string): Promise<Uint8Array | null> {
   return picked.bytes;
 }
 
-/** Last path segment of a file name or URL. */
-export function baseName(path: string): string {
-  return decodeURIComponent(path.split(/[\\/]/).pop() ?? path);
-}
+export { baseName };
 
 // ------------------------------------------------- remembered handles (IndexedDB)
 
