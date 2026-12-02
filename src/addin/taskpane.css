@@ -68,6 +68,8 @@ button[disabled] { opacity: 0.45; cursor: not-allowed; }
 .grid tbody th { min-width: 96px; }
 .tools { margin-top: 6px; flex-wrap: wrap; gap: 2px; }
 .tools .ghost { white-space: nowrap; font-size: 12px; }
+.importer:not(:empty) { margin-top: 8px; padding: 8px; background: var(--soft); border-radius: var(--radius); }
+.importer strong { font-size: 12px; font-weight: 600; }
 
 .field { margin-bottom: 14px; }
 .field > label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }

@@ -3,7 +3,9 @@
  * Pasting a range copied from Excel replaces the data in one go.
  */
 import type { ChartSpec } from '../core/types.ts';
+import { readTable } from '../data/source.ts';
 import { parseDelimited, parseNumber, tableToData } from '../data/table.ts';
+import { readXlsx } from '../data/xlsx.ts';
 
 type Change = (spec: ChartSpec) => void;
 
@@ -79,9 +81,14 @@ export function renderGrid(root: HTMLElement, spec: ChartSpec, onChange: Change)
         }),
       ];
 
+  const importer = h('div', { class: 'importer' });
+  const pickFile = h('button', { class: 'ghost', type: 'button', title: 'Import data from an Excel or CSV file' }, 'Import file…');
+  pickFile.addEventListener('click', () => chooseFile(importer, s, () => commit(true)));
+
   root.replaceChildren(
     h('div', { class: 'grid-wrap' }, table),
-    h('div', { class: 'row tools' }, ...tools),
+    h('div', { class: 'row tools' }, ...tools, pickFile),
+    importer,
     h('p', { class: 'hint' }, isGantt ? 'Tip: paste rows from Excel (Task, Start, End, Note).' : 'Tip: copy a range in Excel and paste it here.'),
   );
 }
@@ -146,6 +153,37 @@ function ganttTable(s: ChartSpec, commit: (rerender?: boolean) => void): HTMLEle
     return h('tr', {}, cell('name'), cell('start', 'date'), cell('end', 'date'), cell('note'));
   });
   return h('table', { class: 'grid gantt' }, h('thead', {}, head), h('tbody', {}, ...rows));
+}
+
+/**
+ * Lets the user pick an .xlsx/.csv file and import a sheet and range from it.
+ * The file name is kept as a data link, so `datum refresh` can update the
+ * chart later when the file sits next to the deck.
+ */
+function chooseFile(panel: HTMLElement, s: ChartSpec, done: () => void): void {
+  const file = h('input', { type: 'file', accept: '.xlsx,.xlsm,.csv,.tsv,.txt' }) as HTMLInputElement;
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    if (!f) return;
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const isExcel = /\.xls[xm]$/i.test(f.name);
+    const sheet = h('select', { 'aria-label': 'Sheet' }, ...(isExcel ? readXlsx(bytes).sheets : []).map((n) => h('option', { value: n }, n))) as HTMLSelectElement;
+    const range = h('input', { class: 'small', placeholder: 'A1:F6', 'aria-label': 'Range (optional)' }) as HTMLInputElement;
+    const ok = h('button', { class: 'ghost', type: 'button' }, 'Import');
+    const msg = h('span', { class: 'hint' });
+    ok.addEventListener('click', () => {
+      try {
+        const link = { source: f.name, sheet: isExcel ? sheet.value : undefined, range: range.value.trim() || undefined };
+        Object.assign(s, tableToData(readTable(bytes, f.name, link.sheet, link.range), s.type), { data: link });
+        panel.replaceChildren();
+        done();
+      } catch (e) {
+        msg.textContent = (e as Error).message;
+      }
+    });
+    panel.replaceChildren(h('div', { class: 'row wrap' }, h('strong', {}, f.name), ...(isExcel ? [sheet] : []), range, ok), msg);
+  });
+  file.click();
 }
 
 function today(): string {
