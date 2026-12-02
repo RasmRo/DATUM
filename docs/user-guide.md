@@ -63,11 +63,11 @@ Everything about the look of a chart is in the **Format** tab. The preview updat
 
 | Section | What you can change |
 | --- | --- |
-| **Chart** | Chart type (column, horizontal bar, line, area, waterfall, Mekko, pie, Gantt); stacked, clustered or 100%; bar width; dots on lines |
+| **Chart** | Chart type (column, horizontal bar, line, area, waterfall, Mekko, pie, Gantt); stacked, clustered or 100%; bar width; text size; dots on lines |
 | **Title and notes** | Title, subtitle (usually the unit, e.g. "EUR m") and a footnote (e.g. "Source: Annual report") |
 | **Labels and numbers** | Show values, totals and percentages; prefix (`$`) and suffix (`m`); decimal places; divide by thousands, millions or billions; negative numbers as −5 or (5) |
 | **Axes and legend** | Value axis, gridlines, category labels and the baseline, each on or off; a fixed minimum and maximum; legend at the top, bottom, right or off |
-| **Colours** | A colour per series (or per slice, for pies), from your company palette or any custom colour |
+| **Colours** | A colour per series (or per slice, for pies), from your company palette or any custom colour. On column charts, **Line** shows a series as a line over the columns (e.g. margin over revenue) |
 | **Annotations** | CAGR arrows, difference arrows and dashed target lines |
 
 **Example:** your data is in euros, e.g. 1,480,000. Set **Divide by** to *Millions*, decimals to *0.0* and suffix to *m*: labels show *1.5m*.

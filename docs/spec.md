@@ -13,7 +13,7 @@ A chart spec is a JSON object. Only `type` and the data fields are required; eve
 | `subtitle`    | string                   | none               | Line under the title, usually the unit (`EUR m`) |
 | `note`        | string                   | none               | Small text under the chart (`Source: ...`) |
 | `categories`  | string[]                 | required\*         | X-axis labels; long labels wrap onto two lines |
-| `series`      | `{name, values, color?, pointColors?}[]` | required\* | One entry per row of the datasheet |
+| `series`      | `{name, values, color?, pointColors?, type?}[]` | required\* | One entry per row of the datasheet; `type: "line"` for combination charts |
 | `labels`      | object                   | see below          | Value labels and number format |
 | `legend`      | `top` \| `bottom` \| `right` \| `none` | `bottom` for 2+ series, `right` for pies | |
 | `axis`        | boolean or object        | `false`            | Axis parts on/off and fixed min/max, see below |
@@ -22,7 +22,7 @@ A chart spec is a JSON object. Only `type` and the data fields are required; eve
 | `decorations` | array                    | `[]`               | CAGR, difference arrows, value lines |
 | `data`        | `{source, sheet?, range?, name?, transpose?, updated?}` | none | Link to an Excel/CSV file, relative to the deck. `name` is a named range (preferred: it grows with inserted rows); `updated` is set on each refresh |
 | `frame`       | `{x, y, w, h}` in points | below the title    | Position on the slide (16:9 slide = 960 × 540 pt) |
-| `style`       | partial theme            | none               | Per-chart theme overrides |
+| `style`       | partial theme            | none               | Per-chart theme overrides, e.g. `{"font": {"size": 12}}` for larger text |
 
 \* Not used by `gantt`, which uses `tasks`.
 
@@ -65,6 +65,8 @@ Example: `{"scale": "millions", "decimals": 1, "prefix": "$", "suffix": "m"}` sh
 
 ### `bar`: columns and bars
 Variants: `clustered`, `stacked` (default totals on), `percent` (100%, labels in %). Negative values are supported in clustered and stacked. Set `"orientation": "horizontal"` for horizontal bars (rankings, long category names).
+
+**Combination charts:** give a series `"type": "line"` to draw it as a line over the columns, e.g. a margin over revenue (vertical clustered and stacked charts). Stack totals count the columns only.
 
 ### `waterfall`: bridges
 One series. The first value is an absolute start bar. Later numbers are deltas (green up, red down), and `"="` draws a total of everything so far. In a datasheet or CSV, `=`, `e` or `total` all mean a total.

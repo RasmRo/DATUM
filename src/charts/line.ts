@@ -2,7 +2,7 @@
  * Line charts and stacked / 100% area charts.
  */
 import { contrastText } from '../core/theme.ts';
-import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, valueScale } from './axes.ts';
+import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, type Scale, valueScale } from './axes.ts';
 import { type Box, type Ctx, fmt, label, legend, pct, pointColor, seriesColors } from './common.ts';
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
@@ -59,23 +59,7 @@ export function layoutLine(ctx: Ctx, area: Box): void {
       });
     });
   } else {
-    const markers = spec.markers !== false && theme.chart.marker > 0;
-    series.forEach((s, j) => {
-      // Split at nulls so gaps stay visible.
-      let run: Array<[number, number]> = [];
-      const flush = () => {
-        if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: colors[j], width: theme.chart.lineWidth, ref: { s: j, p: -1 } });
-        run = [];
-      };
-      s.values.forEach((v, i) => (typeof v === 'number' ? run.push([xs[i], y(v)]) : flush()));
-      flush();
-      const m = theme.chart.marker;
-      s.values.forEach((v, i) => {
-        if (typeof v !== 'number') return;
-        if (markers) ctx.nodes.push({ kind: 'ellipse', x: xs[i] - m / 2, y: y(v) - m / 2, w: m, h: m, fill: pointColor(ctx, j, i, colors[j]), ref: { s: j, p: i } });
-        if (spec.labels?.values) label(ctx, fmt(ctx, v), xs[i], y(v) - (markers ? m / 2 : 1) - fs * 0.15, { valign: 'b' });
-      });
-    });
+    series.forEach((_, j) => drawLine(ctx, j, xs, y, colors[j]));
   }
 
   baseline(ctx, plot.x, plot.x + plot.w, y(Math.max(y.min, Math.min(0, y.max))));
@@ -85,4 +69,38 @@ export function layoutLine(ctx: Ctx, area: Box): void {
   const lift = !isArea && spec.labels?.values ? fs * 1.5 : 0;
   const tops = xs.map((_, i) => y(isArea ? cum[cum.length - 1][i] : Math.max(...series.map((s) => num(s.values[i])))) - lift);
   decorations(ctx, plot, xs, tops, ref, y);
+}
+
+/**
+ * Draws one series as a line with markers and value labels. Used by line
+ * charts and by line series in combination (column + line) charts.
+ *
+ * Args:
+ *   ctx: Layout context.
+ *   j: Series index.
+ *   xs: Category centre x positions.
+ *   y: Value scale.
+ *   color: Series colour.
+ *   overBars: Labels get a background so they stay legible over columns.
+ */
+export function drawLine(ctx: Ctx, j: number, xs: number[], y: Scale, color: string, overBars = false): void {
+  const { spec, theme, fs } = ctx;
+  const values = spec.series![j].values;
+  const markers = spec.markers !== false && theme.chart.marker > 0;
+  // Split at nulls so gaps stay visible.
+  let run: Array<[number, number]> = [];
+  const flush = () => {
+    if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: color, width: theme.chart.lineWidth, ref: { s: j, p: -1 } });
+    run = [];
+  };
+  values.forEach((v, i) => (typeof v === 'number' ? run.push([xs[i], y(v)]) : flush()));
+  flush();
+  const m = theme.chart.marker;
+  values.forEach((v, i) => {
+    if (typeof v !== 'number') return;
+    if (markers) ctx.nodes.push({ kind: 'ellipse', x: xs[i] - m / 2, y: y(v) - m / 2, w: m, h: m, fill: pointColor(ctx, j, i, color), ref: { s: j, p: i } });
+    if (!spec.labels?.values) return;
+    const bubble = overBars ? { fill: theme.colors.background, size: fs * 0.9 } : {};
+    label(ctx, fmt(ctx, v), xs[i], y(v) - (markers ? m / 2 : 1) - fs * 0.15, { valign: 'b', ...bubble });
+  });
 }

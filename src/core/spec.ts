@@ -80,6 +80,7 @@ export function normalizeSpec(input: unknown): ChartSpec {
     if ((spec.type === 'waterfall' || spec.type === 'pie') && (spec.series?.length ?? 0) > 1) issues.push(`${spec.type} supports exactly one series`);
     spec.series?.forEach((s, i) => {
       if (s.pointColors && (!Array.isArray(s.pointColors) || s.pointColors.length > n)) issues.push(`series[${i}].pointColors must have at most ${n} entries`);
+      if (s.type !== undefined && s.type !== 'bar' && s.type !== 'line') issues.push(`series[${i}].type must be bar or line`);
     });
     if (spec.widths && spec.widths.length !== n) issues.push(`widths has ${spec.widths.length} values, expected ${n}`);
     if (spec.type === 'mekko' && spec.variant === 'stacked' && !spec.widths) issues.push('stacked mekko requires widths');

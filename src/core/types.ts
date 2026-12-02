@@ -33,6 +33,8 @@ export interface Series {
   color?: string;
   /** Per-value colour overrides (same length as `values`); `null` keeps the series colour. */
   pointColors?: Array<string | null>;
+  /** Column charts: `line` draws this series as a line over the columns (combination chart). */
+  type?: 'bar' | 'line';
 }
 
 /** A Gantt task or milestone. */

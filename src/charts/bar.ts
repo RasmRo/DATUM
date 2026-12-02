@@ -4,22 +4,34 @@
  */
 import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, linear, valueRange, valueScale } from './axes.ts';
 import { axes, type Box, type Ctx, fitText, fmt, insideLabel, label, legend, pct, pointColor, seriesColors, textWidth } from './common.ts';
+import { drawLine } from './line.ts';
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 
-/** Per-category stack sums and the value range, shared by both orientations. */
+/**
+ * Splits series into columns and lines (combination charts) and computes
+ * per-category stack sums and the value range, for both orientations.
+ * Lines are only drawn on vertical clustered or stacked charts.
+ */
 function measure(ctx: Ctx) {
-  const series = ctx.spec.series ?? [];
+  const all = ctx.spec.series ?? [];
   const cats = ctx.spec.categories ?? [];
   const mode = ctx.spec.variant ?? 'clustered';
-  const pos = cats.map((_, i) => series.reduce((s, se) => s + Math.max(0, num(se.values[i])), 0));
-  const neg = cats.map((_, i) => series.reduce((s, se) => s + Math.min(0, num(se.values[i])), 0));
-  const all = series.flatMap((s) => s.values.map(num));
+  const combo = ctx.spec.orientation !== 'horizontal' && mode !== 'percent';
+  const indexed = all.map((s, j) => ({ s, j }));
+  const bars = indexed.filter(({ s }) => !combo || s.type !== 'line');
+  const lines = indexed.filter(({ s }) => combo && s.type === 'line');
+  const pos = cats.map((_, i) => bars.reduce((t, { s }) => t + Math.max(0, num(s.values[i])), 0));
+  const neg = cats.map((_, i) => bars.reduce((t, { s }) => t + Math.min(0, num(s.values[i])), 0));
+  const lineVals = lines.flatMap(({ s }) => s.values.filter((v): v is number => typeof v === 'number'));
   let range: [number, number];
   if (mode === 'percent') range = [0, 1];
-  else if (mode === 'stacked') range = [Math.min(0, ...neg), Math.max(0, ...pos)];
-  else range = [Math.min(0, ...all), Math.max(0, ...all)];
-  return { series, cats, mode, pos, neg, range };
+  else if (mode === 'stacked') range = [Math.min(0, ...neg, ...lineVals), Math.max(0, ...pos, ...lineVals)];
+  else {
+    const vals = [...bars.flatMap(({ s }) => s.values.map(num)), ...lineVals];
+    range = [Math.min(0, ...vals), Math.max(0, ...vals)];
+  }
+  return { series: all, bars, lines, cats, mode, pos, neg, range };
 }
 
 /** Label text for a segment: share in 100% charts (unless disabled), else value. */
@@ -37,11 +49,11 @@ function segmentText(ctx: Ctx, raw: number, share: number, percentMode: boolean)
 export function layoutBar(ctx: Ctx, area: Box): void {
   if (ctx.spec.orientation === 'horizontal') return layoutHorizontal(ctx, area);
   const { spec, theme, fs } = ctx;
-  const { series, cats, mode, pos, neg, range } = measure(ctx);
+  const { series, bars, lines, cats, mode, pos, neg, range } = measure(ctx);
   const colors = seriesColors(ctx);
 
   const plot = legend(ctx, area, series.map((s, i) => ({ name: s.name, color: colors[i] })));
-  const top = decorationSpace(ctx) + (spec.labels?.totals || mode === 'clustered' ? fs * 1.6 : fs * 0.3);
+  const top = decorationSpace(ctx) + (spec.labels?.totals || mode === 'clustered' || lines.length ? fs * 1.6 : fs * 0.3);
   // Labels under negative clustered bars need room above the category row.
   const below = mode === 'clustered' && spec.labels?.values && range[0] < 0 ? fs * 1.5 : 0;
   plot.y += top;
@@ -56,12 +68,12 @@ export function layoutBar(ctx: Ctx, area: Box): void {
   cats.forEach((_, i) => {
     const x0 = centers[i] - barW / 2;
     if (mode === 'clustered') {
-      const w = barW / series.length;
-      series.forEach((s, j) => {
+      const w = barW / Math.max(1, bars.length);
+      bars.forEach(({ s, j }, k) => {
         const v = s.values[i];
         if (typeof v !== 'number') return;
         const [y1, y2] = [y(Math.max(0, v)), y(Math.min(0, v))];
-        const box = { x: x0 + j * w, y: y1, w: w * 0.96, h: Math.max(0.5, y2 - y1) };
+        const box = { x: x0 + k * w, y: y1, w: w * 0.96, h: Math.max(0.5, y2 - y1) };
         ctx.nodes.push({ kind: 'rect', ...box, fill: pointColor(ctx, j, i, colors[j]), ref: { s: j, p: i } });
         tops[i] = Math.min(tops[i], spec.labels?.values && v >= 0 ? y1 - fs * 1.5 : y1);
         if (spec.labels?.values) {
@@ -77,7 +89,7 @@ export function layoutBar(ctx: Ctx, area: Box): void {
     let up = 0;
     let down = 0;
     const scale = mode === 'percent' && pos[i] ? 1 / pos[i] : 1;
-    series.forEach((s, j) => {
+    bars.forEach(({ s, j }) => {
       const raw = s.values[i];
       if (typeof raw !== 'number' || raw === 0) return;
       const v = raw * scale;
@@ -98,9 +110,17 @@ export function layoutBar(ctx: Ctx, area: Box): void {
     }
   });
 
+  // Combination charts: line series on top of the columns.
+  for (const { s, j } of lines) {
+    drawLine(ctx, j, centers, y, colors[j], true);
+    s.values.forEach((v, i) => {
+      if (typeof v === 'number') tops[i] = Math.min(tops[i], y(v) - (spec.labels?.values ? fs * 1.5 : fs * 0.4));
+    });
+  }
+
   baseline(ctx, plot.x, plot.x + plot.w, y(Math.max(y.min, Math.min(0, y.max))));
   categoryLabels(ctx, centers, band, plot.y + plot.h + below + fs * 0.4);
-  const ref = mode === 'clustered' ? series[0].values.map(num) : cats.map((_, i) => pos[i] + neg[i]);
+  const ref = mode === 'clustered' ? (bars[0] ?? lines[0]).s.values.map(num) : cats.map((_, i) => pos[i] + neg[i]);
   decorations(ctx, plot, centers, tops, ref, y);
 }
 

@@ -85,7 +85,7 @@ You can also skip MCP: agents can call the CLI, or edit one JSON file (`datum ex
 
 | Type        | Variants                          | Notes                                               |
 | ----------- | --------------------------------- | --------------------------------------------------- |
-| `bar`       | `clustered`, `stacked`, `percent` | `"orientation": "horizontal"` for bars; totals, CAGR and difference arrows, value lines |
+| `bar`       | `clustered`, `stacked`, `percent` | `"orientation": "horizontal"` for bars; a series with `"type": "line"` makes a combination chart; totals, CAGR and difference arrows, value lines |
 | `waterfall` |                                   | First value is the start, `"="` draws a (sub)total  |
 | `line`      |                                   | Gaps for `null`, optional markers                   |
 | `area`      | `stacked`, `percent`              |                                                     |

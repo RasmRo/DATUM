@@ -40,6 +40,7 @@ export const CHART_SCHEMA = {
           },
           color,
           pointColors: { type: 'array', items: { anyOf: [color, { type: 'null' }] }, description: 'Per-value colour overrides; null keeps the series colour. Pie: slice colours.' },
+          type: { enum: ['bar', 'line'], description: 'Column charts (clustered or stacked): "line" draws this series as a line over the columns.' },
         },
       },
     },

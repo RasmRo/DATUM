@@ -111,3 +111,23 @@ test('long category labels wrap instead of overflowing', () => {
   assert.ok(scene.nodes.some((n) => n.kind === 'text' && n.text.includes('\n')));
   assert.match(toSvg(scene), /<tspan/);
 });
+
+test('combination chart: a line series over columns', () => {
+  const spec: ChartSpec = {
+    type: 'bar',
+    variant: 'stacked',
+    categories: ['a', 'b', 'c'],
+    series: [
+      { name: 'x', values: [1, 2, 3] },
+      { name: 'y', values: [1, 1, 1] },
+      { name: 'margin', values: [6, 7, 8], type: 'line' },
+    ],
+  };
+  const scene = layout(spec);
+  assert.equal(scene.nodes.filter((n) => n.kind === 'rect' && n.ref).length, 6);
+  assert.equal(scene.nodes.filter((n) => n.kind === 'path' && n.ref?.s === 2).length, 1);
+  assert.equal(scene.nodes.filter((n) => n.kind === 'ellipse').length, 3);
+  // Totals count columns only; the line value sets the top of the scale.
+  assert.ok(texts(spec).includes('4') && texts(spec).includes('8'));
+  assert.throws(() => normalizeSpec({ ...spec, series: [{ name: 'x', values: [1, 2, 3], type: 'area' as 'line' }] }), /type must be bar or line/);
+});

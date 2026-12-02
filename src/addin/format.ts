@@ -126,7 +126,10 @@ export function formatControls(spec: ChartSpec, theme: Theme, change: Change): H
       ),
     );
   }
-  if (s.type === 'line') chart.push(field('Points', toggle('Markers', s.markers !== false, (v) => set(() => (s.markers = v)))));
+  if (s.type === 'line' || s.series?.some((x) => x.type === 'line')) chart.push(field('Points', toggle('Markers', s.markers !== false, (v) => set(() => (s.markers = v)))));
+  const size = s.style?.font?.size ?? theme.font.size;
+  const sizes = [...new Set([7, 8, 9, 10, 11, 12, 14, 16, 18, size])].sort((x, y) => x - y).map((n) => [String(n), `${n} pt`] as [string, string]);
+  chart.push(field('Text size', select(sizes, String(size), (v) => set(() => (s.style = { ...s.style, font: { ...s.style?.font, size: Number(v) } })), 'Text size')));
   if (s.type === 'bar' || s.type === 'waterfall') {
     const gap = s.style?.chart?.gap ?? theme.chart.gap;
     const slider = h('input', { type: 'range', min: '0.05', max: '0.8', step: '0.05', value: String(1 - gap), 'aria-label': 'Bar width' }) as HTMLInputElement;
@@ -260,8 +263,14 @@ function colourControls(s: ChartSpec, theme: Theme, set: (fn: () => void) => voi
   } else if (s.type === 'waterfall') {
     rows = [h('p', { class: 'hint' }, 'Up, down and total colours come from the theme. Click a bar in the preview to recolour it.')];
   } else {
-    rows = s.series!.map((se, i) => row(se.name, resolveColor(theme, se.color, i), (k) => set(() => (se.color = k))));
-    rows.push(h('p', { class: 'hint' }, 'Tip: click a bar or point in the preview to colour it individually.'));
+    // Column charts can show any series as a line (combination chart).
+    const combo = s.type === 'bar' && s.orientation !== 'horizontal' && s.variant !== 'percent' && s.series!.length > 1;
+    rows = s.series!.map((se, i) => {
+      const r = row(se.name, resolveColor(theme, se.color, i), (k) => set(() => (se.color = k)));
+      if (combo) r.insertBefore(toggle('Line', se.type === 'line', (v) => set(() => (se.type = v ? 'line' : undefined)), 'Show this series as a line'), r.lastChild);
+      return r;
+    });
+    rows.push(h('p', { class: 'hint' }, `Tip: click a bar or point in the preview to colour it individually.${combo ? ' "Line" draws a series as a line over the columns.' : ''}`));
   }
   return group('Colours', true, ...rows);
 }
