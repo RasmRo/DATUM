@@ -18,13 +18,24 @@
       .actions { display: flex; flex-wrap: wrap; gap: 10px; }
       .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 1px solid var(--accent); color: var(--accent); }
       .btn.primary { background: var(--accent); color: #fff; }
-      ol { padding-left: 22px; }
+      ol, ul { padding-left: 22px; }
       li { margin-bottom: 8px; }
       .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; }
       .card h3 { margin: 0 0 6px; font-size: 15px; }
       .card p, .card ol { margin: 0; color: var(--muted); }
+      .card ol { margin-top: 8px; }
+      .card b, .card code { color: var(--text); }
+      .tag { font-size: 12px; font-weight: 600; color: var(--accent); background: var(--soft); border-radius: 99px; padding: 2px 8px; margin-left: 6px; }
+      .cmd { display: flex; align-items: center; gap: 8px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 6px 6px 12px; margin: 4px 0; }
+      .cmd code { flex: 1; background: none; padding: 0; overflow-x: auto; white-space: nowrap; }
+      .cmd button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+      .banner { border: 1px solid #1a7f37; background: color-mix(in srgb, #1a7f37 7%, #fff); border-radius: 10px; padding: 12px 16px; margin: 0 0 28px; }
       kbd { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
       code { font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+      .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 24px; padding: 0; list-style: none; }
+      .features li { margin: 0; }
+      .features b { display: block; }
+      .features span { color: var(--muted); font-size: 14px; }
       footer { color: var(--muted); font-size: 13px; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
       a { color: var(--accent); }
     </style>
@@ -37,45 +48,60 @@
         Stacked and clustered columns, bars, waterfalls, lines, areas, pies, Mekko and Gantt, drawn as native PowerPoint shapes in your company's
         colours. Free and open source. Your data never leaves your computer.
       </p>
+      <div class="banner" id="running" hidden>
+        <b>DATUM Desktop <span id="version"></span> is running on this computer.</b><br />
+        Restart PowerPoint and Excel if they were open during the installation, then click <b>DATUM</b> on the <b>Home</b> tab.
+        <span id="clients"></span>
+      </div>
       <div class="actions">
-        <a class="btn primary" href="manifest.xml" download="datum-manifest.xml">Download the add-in file</a>
+        <a class="btn primary" href="#install">Install</a>
         <a class="btn" href="taskpane.html">Try it in the browser</a>
         <a class="btn" href="https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md">User guide</a>
       </div>
 
-      <h2>Install</h2>
+      <h2>What you get</h2>
+      <ul class="features">
+        <li><b>Live Excel links</b><span>Change a number in Excel and the chart in PowerPoint follows as you type, or when the workbook is saved.</span></li>
+        <li><b>Updates in place</b><span>Charts are redrawn where they are, keeping their size, position and layering.</span></li>
+        <li><b>Send to PowerPoint</b><span>Select cells in Excel, click once, and the chart appears on your current slide.</span></li>
+        <li><b>Your brand</b><span>Company colours, fonts and number formats as defaults for every new chart.</span></li>
+        <li><b>OneDrive and SharePoint</b><span>Links find synced workbooks on each colleague's computer.</span></li>
+        <li><b>Works with AI agents</b><span>Every chart is plain JSON that agents and scripts can read and change.</span></li>
+      </ul>
+
+      <h2 id="install">Install</h2>
       <div class="card">
-        <h3>Recommended: your IT team adds it for everyone</h3>
+        <h3>Windows <span class="tag">recommended</span></h3>
+        <p>For PowerPoint and Excel from Microsoft 365. No admin rights needed; nothing is installed outside your user profile.</p>
+        <ol>
+          <li>Open <b>PowerShell</b> (Start menu, type <i>PowerShell</i>), paste this line and press <kbd>Enter</kbd>:
+            <div class="cmd"><code>irm {BASE}install.ps1 | iex</code><button type="button">Copy</button></div>
+            Or <a href="datum-desktop.zip">download the zip</a>, unzip it and double-click <code>install.cmd</code>.
+          </li>
+          <li>Windows asks whether to install the <i>DATUM Desktop localhost</i> certificate: click <b>Yes</b>. It lets Office open DATUM from your own computer.</li>
+          <li>Restart PowerPoint and Excel. <b>DATUM</b> is on the <b>Home</b> tab.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Mac</h3>
+        <p>For PowerPoint and Excel from Microsoft 365. Open both apps once before installing.</p>
+        <ol>
+          <li>Open <b>Terminal</b> (<kbd>Cmd</kbd>+<kbd>Space</kbd>, type <i>Terminal</i>), paste this line and press <kbd>Enter</kbd>:
+            <div class="cmd"><code>curl -fsSL {BASE}install.sh | bash</code><button type="button">Copy</button></div>
+          </li>
+          <li>Enter your Mac password to trust the DATUM certificate, and click <b>Allow</b> if macOS asks whether Terminal may access data from other apps (that is how DATUM adds itself to PowerPoint and Excel).</li>
+          <li>Restart PowerPoint and Excel. The first time, open <b>Home › Add-ins</b> and choose <b>DATUM</b> under <i>Developer Add-ins</i>; then it is on the <b>Home</b> tab.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Without installing anything: PowerPoint on the web, or your IT team adds it</h3>
         <p>
-          An administrator uploads the add-in file once in the Microsoft 365 admin center under <b>Settings › Integrated apps › Upload custom
-          apps</b>. DATUM then appears in PowerPoint and Excel on Windows, Mac and the web for everyone assigned, with nothing to install.
+          <a href="manifest.xml" download="datum-manifest.xml">Download the add-in file</a>. In PowerPoint on the web, open <b>Home › Add-ins › More add-ins › My add-ins › Upload my add-in</b> and choose it.
+          An administrator can deploy the same file to everyone in the Microsoft 365 admin center (<b>Settings › Integrated apps › Upload custom apps</b>).
+          Without DATUM Desktop, linked charts update when you click <b>Update</b> and choose the saved workbook.
         </p>
       </div>
-      <div class="card">
-        <h3>On your own: PowerPoint or Excel on the web</h3>
-        <ol>
-          <li>Download the add-in file above.</li>
-          <li>Open a presentation, then <b>Home › Add-ins › More add-ins</b> (or <b>Advanced</b>).</li>
-          <li>Under <b>My add-ins</b>, choose <b>Upload my add-in</b> and select the file.</li>
-        </ol>
-      </div>
-      <div class="card">
-        <h3>On your own: Mac</h3>
-        <ol>
-          <li>In Finder, press <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd> and open <code>~/Library/Containers/com.microsoft.Powerpoint/Data/Documents/</code>.</li>
-          <li>Create a folder named <code>wef</code> there (if missing) and copy the add-in file into it. For Excel, repeat with <code>com.microsoft.Excel</code>.</li>
-          <li>Restart PowerPoint and open <b>Home › Add-ins</b>: DATUM is listed there.</li>
-        </ol>
-      </div>
-      <div class="card">
-        <h3>On your own: Windows</h3>
-        <ol>
-          <li>Put the add-in file in a folder and share it (right-click › <b>Properties › Sharing</b>); note its network path, e.g. <code>\\MY-PC\addins</code>.</li>
-          <li>In PowerPoint: <b>File › Options › Trust Center › Trust Center Settings › Trusted Add-in Catalogs</b>. Add the network path, tick <b>Show in Menu</b>, restart PowerPoint.</li>
-          <li><b>Home › Add-ins › More add-ins › Shared folder</b>, choose DATUM. Excel works the same way.</li>
-        </ol>
-      </div>
-      <p>Needs Microsoft 365 (version 2504 or later on Windows, 16.96 or later on Mac) or Office on the web.</p>
+      <p>Needs Microsoft 365 (version 2504 or later on Windows, 16.96 or later on Mac) or Office on the web. To remove DATUM, run <code>uninstall.cmd</code> (Windows) or <code>uninstall.sh</code> (Mac) in its folder.</p>
 
       <h2>How you use it</h2>
       <ol>
@@ -83,12 +109,29 @@
         <li><b>Type or paste your numbers</b> in the datasheet. The preview updates as you type.</li>
         <li><b>Format it</b>: title, number format (k, m, bn), axes, legend and colours. Click a bar to colour it.</li>
         <li><b>Insert</b> with one click (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). Select the chart on the slide later to change it.</li>
-        <li><b>Keep it in sync with Excel</b>: link a workbook, change numbers in Excel, save, then click <b>Update</b>.</li>
+        <li><b>Edit in Excel</b>: DATUM saves the data as a workbook next to your presentation and opens it. Change numbers there; the chart follows.</li>
       </ol>
 
       <footer>
-        Apache 2.0 · <a href="https://github.com/RasmRo/DATUM">Source code</a> · DATUM is independent and not affiliated with think-cell or Microsoft.
+        Apache 2.0 · Version {VERSION} · <a href="https://github.com/RasmRo/DATUM">Source code</a> · DATUM is independent and not affiliated with think-cell or Microsoft.
       </footer>
     </main>
+    <script>
+      for (const b of document.querySelectorAll('.cmd button')) {
+        b.addEventListener('click', () => {
+          navigator.clipboard.writeText(b.previousElementSibling.textContent).then(() => (b.textContent = 'Copied'));
+        });
+      }
+      // Served by DATUM Desktop (https://localhost): say so.
+      fetch('api/status')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((s) => {
+          if (!s || s.app !== 'DATUM Desktop') return;
+          document.getElementById('version').textContent = s.version;
+          document.getElementById('clients').textContent = s.powerpoint || s.excel ? ` Connected now: ${s.powerpoint} PowerPoint, ${s.excel} Excel.` : '';
+          document.getElementById('running').hidden = false;
+        })
+        .catch(() => {});
+    </script>
   </body>
 </html>

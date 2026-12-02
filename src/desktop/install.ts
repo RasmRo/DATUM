@@ -26,7 +26,11 @@ export { DEFAULT_PORT };
 const LABEL = 'io.github.rasmro.datum';
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const WEF_KEY = 'HKCU\\Software\\Microsoft\\Office\\16.0\\WEF\\Developer';
-const MAC_APPS = ['com.microsoft.Powerpoint', 'com.microsoft.Excel'];
+/** Office apps DATUM adds itself to (id: the macOS bundle id). */
+const APPS = [
+  { id: 'com.microsoft.Powerpoint', name: 'PowerPoint' },
+  { id: 'com.microsoft.Excel', name: 'Excel' },
+];
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
 
@@ -119,27 +123,53 @@ function trusted(): boolean | null {
 
 // --------------------------------------------------- Office registration
 
-const macManifests = () => MAC_APPS.map((app) => join(homedir(), 'Library', 'Containers', app, 'Data', 'Documents', 'wef', 'datum-desktop.manifest.xml'));
+/** The app's sandbox folder and where its add-in file goes (macOS). */
+const macPaths = (id: string) => {
+  const container = join(homedir(), 'Library', 'Containers', id);
+  return { container, file: join(container, 'Data', 'Documents', 'wef', 'datum-desktop.manifest.xml') };
+};
 
-function register(manifest: string): void {
-  if (isWin) execFileSync('reg', ['add', WEF_KEY, '/v', DESKTOP_ID, '/t', 'REG_SZ', '/d', manifest, '/f'], { stdio: 'ignore' });
-  if (isMac) {
-    for (const target of macManifests()) {
-      mkdirSync(dirname(target), { recursive: true });
-      copyFileSync(manifest, target);
+/**
+ * Registers the add-in with PowerPoint and Excel.
+ *
+ * Returns:
+ *   The apps it was registered with.
+ */
+function register(manifest: string, log: (s: string) => void): string[] {
+  if (isWin) {
+    execFileSync('reg', ['add', WEF_KEY, '/v', DESKTOP_ID, '/t', 'REG_SZ', '/d', manifest, '/f'], { stdio: 'ignore' });
+    return APPS.map((a) => a.name);
+  }
+  if (!isMac) return [];
+  const done: string[] = [];
+  for (const app of APPS) {
+    const { container, file } = macPaths(app.id);
+    // macOS creates the folder the first time the app runs; never fake it.
+    if (!existsSync(container)) {
+      log(`${app.name} has not been opened on this Mac yet: open it once, then run the installer again.`);
+      continue;
+    }
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      copyFileSync(manifest, file);
+      done.push(app.name);
+    } catch {
+      log(`macOS did not allow adding DATUM to ${app.name}. Run the installer again and click Allow, or copy ${manifest} into ${dirname(file)} in Finder.`);
     }
   }
+  return done;
 }
 
 function unregister(): void {
   if (isWin) spawnSync('reg', ['delete', WEF_KEY, '/v', DESKTOP_ID, '/f'], { stdio: 'ignore' });
-  if (isMac) macManifests().forEach((p) => rmSync(p, { force: true }));
+  if (isMac) APPS.forEach((a) => rmSync(macPaths(a.id).file, { force: true }));
 }
 
-function registered(): boolean {
-  if (isWin) return spawnSync('reg', ['query', WEF_KEY, '/v', DESKTOP_ID], { stdio: 'ignore' }).status === 0;
-  if (isMac) return macManifests().every((p) => existsSync(p));
-  return false;
+/** The apps the add-in is registered with. */
+function registered(): string[] {
+  if (isWin) return spawnSync('reg', ['query', WEF_KEY, '/v', DESKTOP_ID], { stdio: 'ignore' }).status === 0 ? APPS.map((a) => a.name) : [];
+  if (isMac) return APPS.filter((a) => existsSync(macPaths(a.id).file)).map((a) => a.name);
+  return [];
 }
 
 // ------------------------------------------------------------- autostart
@@ -259,20 +289,25 @@ export async function install(opts: InstallOptions): Promise<Record<string, unkn
     isTrusted = trust(cert.pair.cert, opts.log);
   }
 
+  if (isWin || isMac) opts.log(!isTrusted ? 'Certificate NOT trusted: DATUM will not open in Office. Run the installer again and confirm.' : 'Certificate for https://localhost trusted.');
+
   const manifest = join(appDir(), 'manifest.xml');
   writeFileSync(manifest, renderManifest(readFileSync(pkg.template, 'utf8'), `https://localhost:${port}/`, opts.version, DESKTOP_ID));
-  register(manifest);
+  const apps = register(manifest, opts.log);
+  if (apps.length) opts.log(`Add-in registered with ${apps.join(' and ')}.`);
 
   await stop(port);
   enableAutostart(pkg.script, port);
   start(pkg.script, port);
   let up = null;
   for (let i = 0; i < 50 && !(up = await running(port)); i++) await sleep(200);
+  opts.log(up ? `DATUM Desktop is running on https://localhost:${port}/${isWin || isMac ? ' and starts when you sign in' : ''}.` : `DATUM Desktop did not start: see ${join(appDir(), 'datum.log')}.`);
 
   return {
     installed: appDir(),
     certificateTrusted: isTrusted,
     manifest,
+    registeredWith: apps,
     running: Boolean(up),
     url: `https://localhost:${port}/`,
     next: isWin || isMac ? 'Restart PowerPoint and Excel, then open Home › DATUM › Charts.' : 'Linux: Office desktop is not available; use https://localhost:' + port + '/ in a browser.',
@@ -300,7 +335,7 @@ export async function status(port = DEFAULT_PORT): Promise<Record<string, unknow
     running: up ? `yes (version ${up.version}, process ${up.pid})` : 'no',
     url: `https://localhost:${port}/`,
     certificate: existsSync(f.cert) ? { file: f.cert, trusted: trusted(), renewSoon: needsRenewal(readFileSync(f.cert, 'utf8')) } : 'missing',
-    addinRegistered: registered(),
+    registeredWith: registered(),
     startsAtSignIn: isWin ? spawnSync('reg', ['query', RUN_KEY, '/v', 'DATUM Desktop'], { stdio: 'ignore' }).status === 0 : isMac ? existsSync(plistPath()) : false,
   };
 }
