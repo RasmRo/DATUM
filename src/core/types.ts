@@ -11,10 +11,10 @@
  */
 
 /** Supported chart types. */
-export type ChartType = 'bar' | 'waterfall' | 'line' | 'area' | 'mekko' | 'gantt';
+export type ChartType = 'bar' | 'waterfall' | 'line' | 'area' | 'mekko' | 'pie' | 'gantt';
 
-/** Stacking mode for bar, area and mekko charts. */
-export type Variant = 'clustered' | 'stacked' | 'percent';
+/** Stacking mode for bar, area and mekko charts; ring style for pie charts. */
+export type Variant = 'clustered' | 'stacked' | 'percent' | 'pie' | 'doughnut';
 
 /** Position and size of a chart on the slide, in points. */
 export interface Frame {
@@ -31,6 +31,8 @@ export interface Series {
   values: Array<number | null | '='>;
   /** Hex colour (`#1E3A8A`) or theme colour key (`accent2`, `positive`, ...). */
   color?: string;
+  /** Per-value colour overrides (same length as `values`); `null` keeps the series colour. */
+  pointColors?: Array<string | null>;
 }
 
 /** A Gantt task or milestone. */
@@ -59,8 +61,12 @@ export interface DataLink {
   sheet?: string;
   /** A1 range, e.g. `A1:E6`; defaults to the used range. */
   range?: string;
+  /** Named range (preferred over `sheet`/`range`; survives inserted rows). */
+  name?: string;
   /** When true, series are in columns instead of rows. */
   transpose?: boolean;
+  /** ISO timestamp of the last successful update. */
+  updated?: string;
 }
 
 /** Label options. */
@@ -75,6 +81,28 @@ export interface Labels {
   suffix?: string;
   /** Text prepended to values, e.g. `$`. */
   prefix?: string;
+  /** Divide values before display, e.g. `millions` shows 1,500,000 as 1.5. */
+  scale?: 'none' | 'thousands' | 'millions' | 'billions';
+  /** How negative numbers look: `-5` (default) or `(5)`. */
+  negative?: 'minus' | 'parentheses';
+  /** 100% charts and pies: show shares in % (default) instead of values. */
+  percent?: boolean;
+}
+
+/** Axis options. Everything can be switched on or off independently. */
+export interface Axes {
+  /** Value axis with tick labels. Default false (think-cell style). */
+  value?: boolean;
+  /** Horizontal gridlines at the ticks. Defaults to `value`. */
+  gridlines?: boolean;
+  /** Category labels. Default true. */
+  categories?: boolean;
+  /** Baseline (the zero line). Default true. */
+  line?: boolean;
+  /** Fixed axis minimum; automatic when omitted. */
+  min?: number;
+  /** Fixed axis maximum; automatic when omitted. */
+  max?: number;
 }
 
 /** The complete, user-editable description of one chart. */
@@ -83,6 +111,14 @@ export interface ChartSpec {
   id?: string;
   type: ChartType;
   variant?: Variant;
+  /** Bar charts only: `vertical` columns (default) or `horizontal` bars. */
+  orientation?: 'vertical' | 'horizontal';
+  /** Chart title shown above the chart. */
+  title?: string;
+  /** Second line under the title, typically the unit, e.g. `EUR m`. */
+  subtitle?: string;
+  /** Small text under the chart, e.g. `Source: Annual report 2025`. */
+  note?: string;
   /** Category labels (x axis). Not used by Gantt. */
   categories?: string[];
   series?: Series[];
@@ -91,10 +127,12 @@ export interface ChartSpec {
   /** Gantt only. */
   tasks?: Task[];
   labels?: Labels;
-  /** `bottom` (default), `right` or `none`. */
-  legend?: 'bottom' | 'right' | 'none';
-  /** Show a value axis with gridlines. Default false (think-cell style). */
-  axis?: boolean;
+  /** `bottom` (default), `top`, `right` or `none`. */
+  legend?: 'top' | 'bottom' | 'right' | 'none';
+  /** Axis options; `true` is short for `{ value: true }`. */
+  axis?: boolean | Axes;
+  /** Line charts: dots on data points. Default true. */
+  markers?: boolean;
   decorations?: Decoration[];
   data?: DataLink;
   frame?: Frame;
@@ -145,10 +183,16 @@ export type VAlign = 't' | 'm' | 'b';
 /** Line end decoration. */
 export type LineEnd = 'none' | 'arrow';
 
+/** Identifies the data point a shape belongs to (series and value index). */
+export interface PointRef {
+  s: number;
+  p: number;
+}
+
 /** Primitive drawing instructions produced by chart layouts. */
 export type Node =
-  | { kind: 'rect'; x: number; y: number; w: number; h: number; fill: string; stroke?: string; radius?: number; name?: string }
-  | { kind: 'ellipse'; x: number; y: number; w: number; h: number; fill: string; stroke?: string }
+  | { kind: 'rect'; x: number; y: number; w: number; h: number; fill: string; stroke?: string; radius?: number; name?: string; ref?: PointRef }
+  | { kind: 'ellipse'; x: number; y: number; w: number; h: number; fill: string; stroke?: string; ref?: PointRef }
   | {
       kind: 'line';
       x1: number;
@@ -161,13 +205,14 @@ export type Node =
       start?: LineEnd;
       end?: LineEnd;
     }
-  | { kind: 'path'; points: Array<[number, number]>; closed: boolean; fill?: string; stroke?: string; width?: number }
+  | { kind: 'path'; points: Array<[number, number]>; closed: boolean; fill?: string; stroke?: string; width?: number; ref?: PointRef }
   | {
       kind: 'text';
       x: number;
       y: number;
       w: number;
       h: number;
+      /** May contain `\n` for multi-line labels. */
       text: string;
       size: number;
       color: string;

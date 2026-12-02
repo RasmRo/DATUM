@@ -4,16 +4,18 @@
  * Errors are collected and reported together with JSON-path style locations so
  * that agents (and people) can fix every problem in one pass.
  */
-import type { ChartSpec, ChartType } from './types.ts';
+import type { Axes, ChartSpec, ChartType } from './types.ts';
 
-export const CHART_TYPES: ChartType[] = ['bar', 'waterfall', 'line', 'area', 'mekko', 'gantt'];
+export const CHART_TYPES: ChartType[] = ['bar', 'waterfall', 'line', 'area', 'mekko', 'pie', 'gantt'];
 
-const VARIANTS: Record<ChartType, string[]> = {
+/** Allowed variants per chart type; the first is the default. */
+export const VARIANTS: Record<ChartType, string[]> = {
   bar: ['clustered', 'stacked', 'percent'],
   waterfall: [],
   line: [],
   area: ['stacked', 'percent'],
   mekko: ['percent', 'stacked'],
+  pie: ['pie', 'doughnut'],
   gantt: [],
 };
 
@@ -75,7 +77,10 @@ export function normalizeSpec(input: unknown): ChartSpec {
       });
       s.name ??= `Series ${i + 1}`;
     });
-    if (spec.type === 'waterfall' && (spec.series?.length ?? 0) > 1) issues.push('waterfall supports exactly one series');
+    if ((spec.type === 'waterfall' || spec.type === 'pie') && (spec.series?.length ?? 0) > 1) issues.push(`${spec.type} supports exactly one series`);
+    spec.series?.forEach((s, i) => {
+      if (s.pointColors && (!Array.isArray(s.pointColors) || s.pointColors.length > n)) issues.push(`series[${i}].pointColors must have at most ${n} entries`);
+    });
     if (spec.widths && spec.widths.length !== n) issues.push(`widths has ${spec.widths.length} values, expected ${n}`);
     if (spec.type === 'mekko' && spec.variant === 'stacked' && !spec.widths) issues.push('stacked mekko requires widths');
     spec.decorations?.forEach((d, i) => {
@@ -85,11 +90,40 @@ export function normalizeSpec(input: unknown): ChartSpec {
     });
   }
 
+  if (spec.orientation && !['vertical', 'horizontal'].includes(spec.orientation)) issues.push('orientation must be vertical or horizontal');
+  const ax = spec.axis;
+  if (typeof ax === 'object' && ax && ax.min !== undefined && ax.max !== undefined && ax.min >= ax.max) issues.push('axis.min must be below axis.max');
+
   if (issues.length) throw new SpecError(issues);
   spec.id ??= newId();
+  spec.axis = normalizeAxes(spec.axis);
   spec.labels = { values: true, totals: spec.type === 'bar' && spec.variant === 'stacked', ...spec.labels };
-  spec.legend ??= spec.type === 'waterfall' || spec.type === 'gantt' || (spec.series?.length ?? 0) < 2 ? 'none' : 'bottom';
+  spec.legend ??= defaultLegend(spec);
   return spec;
+}
+
+function defaultLegend(spec: ChartSpec): NonNullable<ChartSpec['legend']> {
+  if (spec.type === 'pie') return 'right';
+  if (spec.type === 'waterfall' || spec.type === 'gantt' || (spec.series?.length ?? 0) < 2) return 'none';
+  return 'bottom';
+}
+
+/**
+ * Expands the `axis` shorthand into a full options object.
+ *
+ * Args:
+ *   axis: `true`/`false`, a partial options object, or undefined.
+ *
+ * Returns:
+ *   Options with `value`, `gridlines`, `categories` and `line` set.
+ */
+export function normalizeAxes(axis: boolean | Axes | undefined): Axes {
+  const a: Axes = typeof axis === 'object' && axis ? { ...axis } : { value: axis === true };
+  a.value ??= false;
+  a.gridlines ??= a.value;
+  a.categories ??= true;
+  a.line ??= true;
+  return a;
 }
 
 function isDate(s: unknown): s is string {

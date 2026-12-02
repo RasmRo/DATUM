@@ -1,0 +1,10 @@
+{
+  "id": "market-share",
+  "type": "pie",
+  "variant": "doughnut",
+  "title": "Market share 2025",
+  "subtitle": "% of revenue",
+  "categories": ["Product A", "Product B", "Product C", "Product D", "Other"],
+  "series": [{ "name": "Share", "values": [42, 27, 16, 9, 6] }],
+  "labels": { "values": true, "totals": false }
+}

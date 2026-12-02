@@ -7,15 +7,20 @@ A chart spec is a JSON object. Only `type` and the data fields are required; eve
 | Field         | Type                     | Default            | Description |
 | ------------- | ------------------------ | ------------------ | ----------- |
 | `id`          | string                   | generated          | Stable id. Reuse it to update a chart. |
-| `type`        | string                   | required           | `bar`, `waterfall`, `line`, `area`, `mekko`, `gantt` |
-| `variant`     | string                   | first listed below | Stacking mode |
-| `categories`  | string[]                 | required\*         | X-axis labels |
-| `series`      | `{name, values, color?}[]` | required\*       | One entry per row of the datasheet |
+| `type`        | string                   | required           | `bar`, `waterfall`, `line`, `area`, `mekko`, `pie`, `gantt` |
+| `variant`     | string                   | first listed below | Stacking mode (or `pie` / `doughnut`) |
+| `title`       | string                   | none               | Title above the chart |
+| `subtitle`    | string                   | none               | Line under the title, usually the unit (`EUR m`) |
+| `note`        | string                   | none               | Small text under the chart (`Source: ...`) |
+| `categories`  | string[]                 | required\*         | X-axis labels; long labels wrap onto two lines |
+| `series`      | `{name, values, color?, pointColors?}[]` | required\* | One entry per row of the datasheet |
 | `labels`      | object                   | see below          | Value labels and number format |
-| `legend`      | `bottom` \| `right` \| `none` | `bottom` for 2+ series | |
-| `axis`        | boolean                  | `false`            | Value axis with gridlines |
+| `legend`      | `top` \| `bottom` \| `right` \| `none` | `bottom` for 2+ series, `right` for pies | |
+| `axis`        | boolean or object        | `false`            | Axis parts on/off and fixed min/max, see below |
+| `orientation` | `vertical` \| `horizontal` | `vertical`      | Bar charts: columns or horizontal bars |
+| `markers`     | boolean                  | `true`             | Line charts: dots on the data points |
 | `decorations` | array                    | `[]`               | CAGR, difference arrows, value lines |
-| `data`        | `{source, sheet?, range?, transpose?}` | none | Link to an Excel/CSV file, relative to the deck |
+| `data`        | `{source, sheet?, range?, name?, transpose?}` | none | Link to an Excel/CSV file, relative to the deck |
 | `frame`       | `{x, y, w, h}` in points | below the title    | Position on the slide (16:9 slide = 960 × 540 pt) |
 | `style`       | partial theme            | none               | Per-chart theme overrides |
 
@@ -30,6 +35,27 @@ A chart spec is a JSON object. Only `type` and the data fields are required; eve
 | `decimals` | theme (`0`)                | Decimal places |
 | `prefix`   |                            | e.g. `"$"` |
 | `suffix`   |                            | e.g. `"m"`, `"%"` |
+| `scale`    | `none`                     | `thousands`, `millions` or `billions`: divides values for display (pair with a suffix) |
+| `negative` | `minus`                    | `parentheses` shows −5 as `(5)` |
+| `percent`  | `true`                     | 100% charts and pies: label shares in %; `false` shows the values |
+
+Example: `{"scale": "millions", "decimals": 1, "prefix": "$", "suffix": "m"}` shows 1,500,000 as `$1.5m`.
+
+### `axis`
+
+`true` is short for `{"value": true}`. Every part can be switched on or off:
+
+| Field        | Default   | Description |
+| ------------ | --------- | ----------- |
+| `value`      | `false`   | Value axis tick labels |
+| `gridlines`  | = `value` | Gridlines at the ticks |
+| `categories` | `true`    | Category labels |
+| `line`       | `true`    | Baseline at zero |
+| `min`, `max` | automatic | Fixed axis range |
+
+### Per-value colours
+
+`pointColors` on a series overrides single bars, segments, markers or pie slices: `"pointColors": [null, null, "negative"]` colours the third value red and keeps the others. In the add-in, click a bar in the preview to set it.
 
 ### Colours
 
@@ -37,8 +63,8 @@ A chart spec is a JSON object. Only `type` and the data fields are required; eve
 
 ## Chart types
 
-### `bar`: columns
-Variants: `clustered`, `stacked` (default totals on), `percent` (100%, labels in %). Negative values are supported in clustered and stacked.
+### `bar`: columns and bars
+Variants: `clustered`, `stacked` (default totals on), `percent` (100%, labels in %). Negative values are supported in clustered and stacked. Set `"orientation": "horizontal"` for horizontal bars (rankings, long category names).
 
 ### `waterfall`: bridges
 One series. The first value is an absolute start bar. Later numbers are deltas (green up, red down), and `"="` draws a total of everything so far. In a datasheet or CSV, `=`, `e` or `total` all mean a total.
@@ -56,6 +82,14 @@ One series. The first value is an absolute start bar. Later numbers are deltas (
 - `stacked`: heights are absolute values and widths come from `widths` (required).
 
 Series names are labelled to the right of the last column.
+
+### `pie`: pie and doughnut
+One series; each category is a slice, clockwise from 12 o'clock. Labels show shares in % (set `labels.percent` to `false` for values). Slices too thin for a label get it outside with a leader line. With `legend: "none"` the labels include the category names. A `doughnut` with `labels.totals` shows the total in the centre.
+
+```json
+{ "type": "pie", "variant": "doughnut", "categories": ["A", "B", "Other"],
+  "series": [{ "name": "Share", "values": [55, 30, 15] }] }
+```
 
 ### `gantt`: timelines
 ```json

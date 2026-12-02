@@ -5,6 +5,7 @@
  */
 import { createInterface } from 'node:readline';
 import { CHART_SCHEMA } from '../core/schema.ts';
+import { CHART_TYPES } from '../core/spec.ts';
 import type { ChartSpec, ChartType } from '../core/types.ts';
 import * as ops from '../node/ops.ts';
 
@@ -83,8 +84,8 @@ const TOOLS: Tool[] = [
       required: ['file', 'type'],
       properties: {
         file: { type: 'string' },
-        type: { enum: ['bar', 'waterfall', 'line', 'area', 'mekko', 'gantt'] },
-        variant: { enum: ['clustered', 'stacked', 'percent'] },
+        type: { enum: CHART_TYPES },
+        variant: { enum: ['clustered', 'stacked', 'percent', 'pie', 'doughnut'] },
         sheet: { type: 'string' },
         range: { type: 'string', description: 'A1 range, e.g. B2:F6' },
         transpose: { type: 'boolean' },

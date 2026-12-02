@@ -126,8 +126,14 @@ function shapeXml(n: Node, id: number, font: string): string {
       const face = escapeXml(font);
       const body =
         `<p:txBody><a:bodyPr wrap="none" lIns="${pad}" tIns="0" rIns="${pad}" bIns="0" anchor="${anchor}" rtlCol="0"><a:noAutofit/></a:bodyPr>` +
-        `<a:lstStyle/><a:p><a:pPr algn="${algn}"/><a:r><a:rPr lang="en-US" sz="${Math.round(n.size * 100)}"${n.bold ? ' b="1"' : ''} dirty="0">` +
-        `${fill(n.color)}<a:latin typeface="${face}"/><a:cs typeface="${face}"/></a:rPr><a:t>${escapeXml(n.text)}</a:t></a:r></a:p></p:txBody>`;
+        `<a:lstStyle/>${n.text
+          .split('\n')
+          .map(
+            (line) =>
+              `<a:p><a:pPr algn="${algn}"/><a:r><a:rPr lang="en-US" sz="${Math.round(n.size * 100)}"${n.bold ? ' b="1"' : ''} dirty="0">` +
+              `${fill(n.color)}<a:latin typeface="${face}"/><a:cs typeface="${face}"/></a:rPr><a:t>${escapeXml(line)}</a:t></a:r></a:p>`,
+          )
+          .join('')}</p:txBody>`;
       return sp(id, 'Label', `${xfrm(n)}${geom}${fill(n.fill)}${ln(n.stroke)}`, body, true);
     }
   }

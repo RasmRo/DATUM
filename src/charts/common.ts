@@ -1,10 +1,10 @@
 /**
- * Layout helpers shared by all chart types: text metrics, legends, labels,
- * axes and decorations.
+ * Layout helpers shared by all chart types: text metrics, titles, legends,
+ * labels, axes and decorations.
  */
 import { formatNumber, formatPercent } from '../core/format.ts';
 import { contrastText, resolveColor } from '../core/theme.ts';
-import type { Align, ChartSpec, Node, Theme, VAlign } from '../core/types.ts';
+import type { Align, Axes, ChartSpec, Node, Theme, VAlign } from '../core/types.ts';
 
 /** A rectangle in points. */
 export interface Box {
@@ -25,19 +25,32 @@ export interface Ctx {
 
 /** Average glyph width relative to font size; good enough for sans-serif. */
 const GLYPH = 0.55;
+/** Line height relative to font size. */
+const LINE = 1.3;
 
 /**
- * Estimates the rendered width of a string.
+ * Estimates the rendered width of a (possibly multi-line) string.
  *
  * Args:
- *   text: The string.
+ *   text: The string; lines are separated by `\n`.
  *   size: Font size in points.
  *
  * Returns:
- *   Approximate width in points.
+ *   Approximate width of the longest line in points.
  */
 export function textWidth(text: string, size: number): number {
-  return text.length * size * GLYPH;
+  return Math.max(...text.split('\n').map((l) => l.length)) * size * GLYPH;
+}
+
+/** Text options for `label`. */
+export interface LabelOptions {
+  size?: number;
+  color?: string;
+  bold?: boolean;
+  align?: Align;
+  valign?: VAlign;
+  fill?: string;
+  stroke?: string;
 }
 
 /**
@@ -45,24 +58,19 @@ export function textWidth(text: string, size: number): number {
  *
  * Args:
  *   ctx: Layout context.
- *   text: Label text.
+ *   text: Label text; may contain `\n`.
  *   cx: Anchor x; meaning depends on `align` (left edge, centre or right edge).
  *   cy: Anchor y; meaning depends on `valign` (top, middle or bottom).
  *   opts: Optional size, colour, bold, alignment and bubble fill.
  */
-export function label(
-  ctx: Ctx,
-  text: string,
-  cx: number,
-  cy: number,
-  opts: { size?: number; color?: string; bold?: boolean; align?: Align; valign?: VAlign; fill?: string; stroke?: string } = {},
-): void {
+export function label(ctx: Ctx, text: string, cx: number, cy: number, opts: LabelOptions = {}): void {
   const size = opts.size ?? ctx.fs;
   const align = opts.align ?? 'c';
   const valign = opts.valign ?? 'm';
   const pad = opts.fill ? size * 0.5 : 0;
+  const lines = text.split('\n').length;
   const w = textWidth(text, size) + size * 0.4 + 2 * pad;
-  const h = size * 1.3 + (opts.fill ? size * 0.3 : 0);
+  const h = size * LINE * lines + (opts.fill ? size * 0.3 : 0);
   const x = align === 'l' ? cx : align === 'r' ? cx - w : cx - w / 2;
   const y = valign === 't' ? cy : valign === 'b' ? cy - h : cy - h / 2;
   ctx.nodes.push({
@@ -83,6 +91,35 @@ export function label(
 }
 
 /**
+ * Fits text into a width by wrapping onto two lines and/or shrinking.
+ *
+ * Args:
+ *   text: Single-line text.
+ *   size: Preferred font size.
+ *   width: Available width in points.
+ *
+ * Returns:
+ *   The (possibly wrapped) text and the font size to use.
+ */
+export function fitText(text: string, size: number, width: number): { text: string; size: number } {
+  const min = size * 0.7;
+  const split = twoLines(text);
+  for (let s = size; s >= min; s -= size * 0.05) {
+    if (textWidth(text, s) <= width) return { text, size: s };
+    if (split && textWidth(split, s) <= width) return { text: split, size: s };
+  }
+  return { text: split ?? text, size: min };
+}
+
+/** Splits text at the space closest to its middle, or returns null. */
+function twoLines(text: string): string | null {
+  const mid = text.length / 2;
+  let best = -1;
+  for (let i = 0; i < text.length; i++) if (text[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return best > 0 ? `${text.slice(0, best)}\n${text.slice(best + 1)}` : null;
+}
+
+/**
  * Formats a value with the chart's label settings.
  *
  * Args:
@@ -95,6 +132,11 @@ export function label(
  */
 export function fmt(ctx: Ctx, v: number, signed = false): string {
   return formatNumber(v, ctx.theme, ctx.spec.labels, signed);
+}
+
+/** Formats a share (0..1) as a percentage with the chart's decimals. */
+export function pct(ctx: Ctx, share: number): string {
+  return formatPercent(share, ctx.theme, ctx.spec.labels?.decimals ?? 0);
 }
 
 /**
@@ -117,11 +159,66 @@ export function seriesColors(ctx: Ctx): string[] {
 }
 
 /**
+ * Colour of one data point: its override, else the series colour.
+ *
+ * Args:
+ *   ctx: Layout context.
+ *   series: Series index.
+ *   point: Value index.
+ *   fallback: Series colour.
+ */
+export function pointColor(ctx: Ctx, series: number, point: number, fallback: string): string {
+  const own = ctx.spec.series?.[series]?.pointColors?.[point];
+  return own ? resolveColor(ctx.theme, own) : fallback;
+}
+
+/** The chart's axis options (normalised by `normalizeSpec`). */
+export function axes(ctx: Ctx): Axes {
+  return ctx.spec.axis as Axes;
+}
+
+/**
+ * Draws title, subtitle and note and returns the area left for the chart.
+ *
+ * Args:
+ *   ctx: Layout context.
+ *   area: Full chart frame.
+ *
+ * Returns:
+ *   The inner area.
+ */
+export function chrome(ctx: Ctx, area: Box): Box {
+  const { spec, fs, theme } = ctx;
+  const out = { ...area };
+  if (spec.title) {
+    const t = fitText(spec.title, fs * 1.3, area.w);
+    label(ctx, t.text, area.x, area.y, { align: 'l', valign: 't', size: t.size, bold: true });
+    const h = t.size * LINE * t.text.split('\n').length;
+    out.y += h;
+    out.h -= h;
+  }
+  if (spec.subtitle) {
+    label(ctx, spec.subtitle, area.x, out.y, { align: 'l', valign: 't', color: theme.colors.muted });
+    out.y += fs * LINE;
+    out.h -= fs * LINE;
+  }
+  if (spec.title || spec.subtitle) {
+    out.y += fs * 0.8;
+    out.h -= fs * 0.8;
+  }
+  if (spec.note) {
+    label(ctx, spec.note, area.x, area.y + area.h, { align: 'l', valign: 'b', size: fs * 0.85, color: theme.colors.muted });
+    out.h -= fs * 0.85 * LINE + fs * 0.6;
+  }
+  return out;
+}
+
+/**
  * Draws the legend (if enabled) and returns the remaining area for the plot.
  *
  * Args:
  *   ctx: Layout context.
- *   area: Full chart area.
+ *   area: Chart area.
  *   items: Legend entries in display order.
  *
  * Returns:
@@ -132,17 +229,19 @@ export function legend(ctx: Ctx, area: Box, items: Array<{ name: string; color: 
   if (pos === 'none' || items.length === 0) return area;
   const fs = ctx.fs;
   const sw = fs * 0.8;
+  const swatch = (x: number, y: number, color: string) =>
+    ctx.nodes.push({ kind: 'rect', x, y: y + (fs * LINE - sw) / 2, w: sw, h: sw, fill: color });
   if (pos === 'right') {
-    const colW = Math.max(...items.map((it) => textWidth(it.name, fs))) + sw + fs;
+    const colW = Math.max(...items.map((it) => textWidth(it.name, fs))) + sw + fs * 1.8;
     const x = area.x + area.w - colW;
     items.forEach((it, i) => {
       const y = area.y + i * fs * 1.6;
-      ctx.nodes.push({ kind: 'rect', x: x + fs * 0.5, y: y + (fs * 1.3 - sw) / 2, w: sw, h: sw, fill: it.color });
+      swatch(x + fs * 0.5, y, it.color);
       label(ctx, it.name, x + fs * 0.5 + sw + fs * 0.3, y, { align: 'l', valign: 't' });
     });
     return { ...area, w: area.w - colW };
   }
-  // Bottom: a single centred row; long legends wrap onto further rows.
+  // Top or bottom: centred rows; long legends wrap onto further rows.
   const widths = items.map((it) => sw + fs * 0.3 + textWidth(it.name, fs) + fs * 1.5);
   const rows: number[][] = [[]];
   let rowW = 0;
@@ -155,18 +254,19 @@ export function legend(ctx: Ctx, area: Box, items: Array<{ name: string; color: 
     rowW += w;
   });
   const lineH = fs * 1.6;
-  const top = area.y + area.h - rows.length * lineH;
+  const height = rows.length * lineH + fs * 0.4;
+  const top = pos === 'top' ? area.y : area.y + area.h - rows.length * lineH;
   rows.forEach((row, r) => {
     const total = row.reduce((s, i) => s + widths[i], 0);
     let x = area.x + (area.w - total) / 2;
     const y = top + r * lineH;
     for (const i of row) {
-      ctx.nodes.push({ kind: 'rect', x, y: y + (fs * 1.3 - sw) / 2, w: sw, h: sw, fill: items[i].color });
+      swatch(x, y, items[i].color);
       label(ctx, items[i].name, x + sw + fs * 0.3, y, { align: 'l', valign: 't' });
       x += widths[i];
     }
   });
-  return { ...area, h: area.h - rows.length * lineH - fs * 0.4 };
+  return pos === 'top' ? { ...area, y: area.y + height, h: area.h - height } : { ...area, h: area.h - height };
 }
 
 /**
@@ -192,81 +292,129 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   return ticks;
 }
 
-/** Maps data values to vertical positions within a plot box. */
-export interface YScale {
+/** Maps data values to positions; values outside the range are clamped. */
+export interface Scale {
   (v: number): number;
   min: number;
   max: number;
 }
 
 /**
- * Creates a linear y scale (larger values are higher on the slide).
+ * Creates a linear scale.
  *
  * Args:
- *   min: Value at the bottom of `box`.
- *   max: Value at the top of `box`.
- *   box: Plot area.
+ *   min: Value mapped to `from`.
+ *   max: Value mapped to `to`.
+ *   from: Position of `min` (e.g. the bottom of the plot).
+ *   to: Position of `max`.
  *
  * Returns:
  *   The scale function, with `min` and `max` attached.
  */
-export function yScale(min: number, max: number, box: Box): YScale {
+export function linear(min: number, max: number, from: number, to: number): Scale {
   const span = max - min || 1;
-  const f = ((v: number) => box.y + box.h - ((v - min) / span) * box.h) as YScale;
+  const f = ((v: number) => from + ((Math.min(max, Math.max(min, v)) - min) / span) * (to - from)) as Scale;
   f.min = min;
   f.max = max;
   return f;
 }
 
 /**
- * Draws a value axis with gridlines on the left of the plot and shrinks it.
+ * Resolves the value range from data and the manual axis min/max.
  *
  * Args:
  *   ctx: Layout context.
- *   box: Plot area; modified in place to make room for tick labels.
  *   min: Data minimum.
  *   max: Data maximum.
- *   percent: Format ticks as percentages of 1.
  *
  * Returns:
- *   The y scale spanning the nice tick range.
+ *   `[min, max, ticks]`; ticks are nice values within the range.
  */
-export function valueAxis(ctx: Ctx, box: Box, min: number, max: number, percent = false): YScale {
-  const ticks = niceTicks(min, max);
-  const text = (v: number) => (percent ? formatPercent(v, ctx.theme) : fmt(ctx, v));
-  const gutter = Math.max(...ticks.map((t) => textWidth(text(t), ctx.fs))) + ctx.fs * 0.6;
-  box.x += gutter;
-  box.w -= gutter;
-  const y = yScale(ticks[0], ticks[ticks.length - 1], box);
+export function valueRange(ctx: Ctx, min: number, max: number): [number, number, number[]] {
+  const a = axes(ctx);
+  const manual = a.min !== undefined || a.max !== undefined;
+  const lo = a.min ?? min;
+  const hi = a.max ?? max;
+  const ticks = niceTicks(lo, hi);
+  if (manual) return [lo, hi, ticks.filter((t) => t >= lo - 1e-9 && t <= hi + 1e-9)];
+  // Show ticks/gridlines only if the axis is visible; then extend to nice ends.
+  return a.value || a.gridlines ? [ticks[0], ticks[ticks.length - 1], ticks] : [lo, hi, ticks];
+}
+
+/**
+ * Builds the vertical value scale, drawing the value axis and gridlines when
+ * enabled. Shrinks `box` to make room for tick labels.
+ *
+ * Args:
+ *   ctx: Layout context.
+ *   box: Plot area; modified in place.
+ *   min: Data minimum.
+ *   max: Data maximum.
+ *   percent: Format tick labels as percentages of 1.
+ *
+ * Returns:
+ *   The y scale.
+ */
+export function valueScale(ctx: Ctx, box: Box, min: number, max: number, percent = false): Scale {
+  const a = axes(ctx);
+  const [lo, hi, ticks] = valueRange(ctx, min, max);
+  const text = (v: number) => (percent ? pct(ctx, v) : fmt(ctx, v));
+  if (a.value) {
+    const gutter = Math.max(...ticks.map((t) => textWidth(text(t), ctx.fs))) + ctx.fs * 0.6;
+    box.x += gutter;
+    box.w -= gutter;
+  }
+  const y = linear(lo, hi, box.y + box.h, box.y);
   for (const t of ticks) {
-    ctx.nodes.push({ kind: 'line', x1: box.x, y1: y(t), x2: box.x + box.w, y2: y(t), stroke: ctx.theme.colors.grid, width: 0.5 });
-    label(ctx, text(t), box.x - ctx.fs * 0.4, y(t), { align: 'r', color: ctx.theme.colors.muted });
+    if (a.gridlines) ctx.nodes.push({ kind: 'line', x1: box.x, y1: y(t), x2: box.x + box.w, y2: y(t), stroke: ctx.theme.colors.grid, width: 0.5 });
+    if (a.value) label(ctx, text(t), box.x - ctx.fs * 0.4, y(t), { align: 'r', color: ctx.theme.colors.muted });
   }
   return y;
 }
 
+/** Draws a baseline (if enabled) from `x1` to `x2` at height `y`. */
+export function baseline(ctx: Ctx, x1: number, x2: number, y: number): void {
+  if (axes(ctx).line) ctx.nodes.push({ kind: 'line', x1, y1: y, x2, y2: y, stroke: ctx.theme.colors.axis, width: ctx.theme.chart.axisWidth });
+}
+
+/** Font size and wrapped text for every category label. */
+function fitCategories(ctx: Ctx, band: number | number[]): Array<{ text: string; size: number }> {
+  const cats = ctx.spec.categories ?? [];
+  const width = (i: number) => (typeof band === 'number' ? band : band[i]) * 0.95;
+  const fits = cats.map((c, i) => fitText(c, ctx.fs, width(i)));
+  if (typeof band !== 'number') return fits;
+  // Uniform size across a regular axis looks calmer.
+  const size = Math.min(...fits.map((f) => f.size));
+  return cats.map((c, i) => (textWidth(c, size) <= width(i) ? { text: c, size } : { text: fitText(c, size, width(i)).text, size }));
+}
+
 /**
- * Draws category labels centred under each band.
+ * Height needed below the plot for category labels (0 when hidden).
+ *
+ * Args:
+ *   ctx: Layout context.
+ *   band: Band width(s), as for `categoryLabels`.
+ */
+export function categorySpace(ctx: Ctx, band: number | number[]): number {
+  if (!axes(ctx).categories) return ctx.fs * 0.4;
+  const fits = fitCategories(ctx, band);
+  return Math.max(ctx.fs * LINE, ...fits.map((f) => f.size * LINE * f.text.split('\n').length)) + ctx.fs * 0.5;
+}
+
+/**
+ * Draws category labels centred under each band, wrapping or shrinking long
+ * labels.
  *
  * Args:
  *   ctx: Layout context.
  *   centers: Band centre x positions.
- *   band: Band width shared by all labels (uniform shrink), or one width per
- *     label (each label shrinks on its own, e.g. Mekko columns).
+ *   band: Band width shared by all labels (uniform size), or one width per
+ *     label (each label fits on its own, e.g. Mekko columns).
  *   y: Top of the label row.
  */
 export function categoryLabels(ctx: Ctx, centers: number[], band: number | number[], y: number): void {
-  const cats = ctx.spec.categories ?? [];
-  const fit = (text: string, w: number) => {
-    const need = textWidth(text, ctx.fs);
-    return need > w * 0.95 ? Math.max(ctx.fs * 0.7, (ctx.fs * w * 0.95) / need) : ctx.fs;
-  };
-  const uniform = typeof band === 'number' ? Math.min(...cats.map((c) => fit(c, band))) : 0;
-  centers.forEach((cx, i) => {
-    const text = cats[i] ?? '';
-    const size = typeof band === 'number' ? uniform : fit(text, band[i]);
-    label(ctx, text, cx, y, { valign: 't', size });
-  });
+  if (!axes(ctx).categories) return;
+  fitCategories(ctx, band).forEach((f, i) => label(ctx, f.text, centers[i], y, { valign: 't', size: f.size }));
 }
 
 /** Vertical space reserved above the plot for each CAGR/difference bracket. */
@@ -286,7 +434,7 @@ export function decorationSpace(ctx: Ctx): number {
  *   values: Reference value per category used for CAGR and differences.
  *   y: Value scale, for value lines.
  */
-export function decorations(ctx: Ctx, plot: Box, centers: number[], tops: number[], values: number[], y: YScale): void {
+export function decorations(ctx: Ctx, plot: Box, centers: number[], tops: number[], values: number[], y: Scale): void {
   const { theme, fs } = ctx;
   const color = theme.font.color;
   let level = 0;

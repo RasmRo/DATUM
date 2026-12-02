@@ -5,10 +5,11 @@ import { normalizeSpec } from '../core/spec.ts';
 import { DEFAULT_THEME, mergeTheme } from '../core/theme.ts';
 import type { ChartSpec, Frame, Scene, Theme } from '../core/types.ts';
 import { layoutBar } from './bar.ts';
-import type { Box, Ctx } from './common.ts';
+import { type Box, chrome, type Ctx } from './common.ts';
 import { layoutGantt } from './gantt.ts';
 import { layoutLine } from './line.ts';
 import { layoutMekko } from './mekko.ts';
+import { layoutPie } from './pie.ts';
 import { layoutWaterfall } from './waterfall.ts';
 
 /** Default chart frame on a 16:9 slide (13.33 x 7.5 in), in points. */
@@ -21,6 +22,7 @@ const LAYOUTS: Record<ChartSpec['type'], (ctx: Ctx, area: Box) => void> = {
   area: layoutLine,
   mekko: layoutMekko,
   gantt: layoutGantt,
+  pie: layoutPie,
 };
 
 /**
@@ -42,6 +44,6 @@ export function layout(input: ChartSpec, theme: Theme = DEFAULT_THEME): Scene {
   const t = mergeTheme(theme, spec.style);
   const { w, h } = spec.frame ?? DEFAULT_FRAME;
   const ctx: Ctx = { spec, theme: t, nodes: [], fs: t.font.size };
-  LAYOUTS[spec.type](ctx, { x: 0, y: 0, w, h });
+  LAYOUTS[spec.type](ctx, chrome(ctx, { x: 0, y: 0, w, h }));
   return { w, h, font: t.font.family, nodes: ctx.nodes };
 }

@@ -1,21 +1,25 @@
 /**
  * Line charts and stacked / 100% area charts.
  */
-import { formatPercent } from '../core/format.ts';
 import { contrastText } from '../core/theme.ts';
 import {
+  baseline,
   type Box,
-  type Ctx,
   categoryLabels,
+  categorySpace,
+  type Ctx,
   decorations,
   decorationSpace,
   fmt,
   label,
   legend,
+  pct,
+  pointColor,
   seriesColors,
-  valueAxis,
-  yScale,
+  valueScale,
 } from './common.ts';
+
+const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 
 /**
  * Lays out a line chart or an area chart (`spec.type === 'area'`).
@@ -31,7 +35,6 @@ export function layoutLine(ctx: Ctx, area: Box): void {
   const colors = seriesColors(ctx);
   const isArea = spec.type === 'area';
   const percent = isArea && spec.variant === 'percent';
-  const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 
   // For areas, stack the series: cum[j][i] is the top of series j at category i.
   const sums = cats.map((_, i) => series.reduce((s, se) => s + num(se.values[i]), 0));
@@ -47,8 +50,8 @@ export function layoutLine(ctx: Ctx, area: Box): void {
   const plot = legend(ctx, area, series.map((s, i) => ({ name: s.name, color: colors[i] })));
   const top = decorationSpace(ctx) + fs * 1.6;
   plot.y += top;
-  plot.h -= top + fs * 1.8;
-  const y = spec.axis ? valueAxis(ctx, plot, min, max, percent) : yScale(min, max, plot);
+  plot.h -= top + categorySpace(ctx, plot.w / cats.length);
+  const y = valueScale(ctx, plot, min, max, percent);
   const band = plot.w / cats.length;
   const xs = cats.map((_, i) => plot.x + band * (i + 0.5));
 
@@ -56,13 +59,13 @@ export function layoutLine(ctx: Ctx, area: Box): void {
     series.forEach((s, j) => {
       const upper = xs.map((x, i): [number, number] => [x, y(cum[j][i])]);
       const lower = xs.map((x, i): [number, number] => [x, y(j ? cum[j - 1][i] : 0)]).reverse();
-      ctx.nodes.push({ kind: 'path', points: [...upper, ...lower], closed: true, fill: colors[j] });
+      ctx.nodes.push({ kind: 'path', points: [...upper, ...lower], closed: true, fill: colors[j], ref: { s: j, p: 0 } });
       if (!spec.labels?.values) return;
       xs.forEach((x, i) => {
         const v = s.values[i];
         const h = y(j ? cum[j - 1][i] : 0) - y(cum[j][i]);
         if (typeof v !== 'number' || h < fs * 1.3) return;
-        const text = percent ? formatPercent(v / (sums[i] || 1), theme, spec.labels?.decimals ?? 0) : fmt(ctx, v);
+        const text = percent && spec.labels?.percent !== false ? pct(ctx, v / (sums[i] || 1)) : fmt(ctx, v);
         // Edge labels align inwards so they stay on their area.
         const align = i === 0 ? 'l' : i === xs.length - 1 ? 'r' : 'c';
         const nudge = align === 'l' ? fs * 0.2 : align === 'r' ? -fs * 0.2 : 0;
@@ -70,26 +73,26 @@ export function layoutLine(ctx: Ctx, area: Box): void {
       });
     });
   } else {
+    const markers = spec.markers !== false && theme.chart.marker > 0;
     series.forEach((s, j) => {
       // Split at nulls so gaps stay visible.
       let run: Array<[number, number]> = [];
       const flush = () => {
-        if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: colors[j], width: theme.chart.lineWidth });
+        if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: colors[j], width: theme.chart.lineWidth, ref: { s: j, p: 0 } });
         run = [];
       };
       s.values.forEach((v, i) => (typeof v === 'number' ? run.push([xs[i], y(v)]) : flush()));
       flush();
+      const m = theme.chart.marker;
       s.values.forEach((v, i) => {
         if (typeof v !== 'number') return;
-        const m = theme.chart.marker;
-        if (m > 0) ctx.nodes.push({ kind: 'ellipse', x: xs[i] - m / 2, y: y(v) - m / 2, w: m, h: m, fill: colors[j] });
-        if (spec.labels?.values) label(ctx, fmt(ctx, v), xs[i], y(v) - Math.max(m, 2) / 2 - fs * 0.15, { valign: 'b' });
+        if (markers) ctx.nodes.push({ kind: 'ellipse', x: xs[i] - m / 2, y: y(v) - m / 2, w: m, h: m, fill: pointColor(ctx, j, i, colors[j]), ref: { s: j, p: i } });
+        if (spec.labels?.values) label(ctx, fmt(ctx, v), xs[i], y(v) - (markers ? m / 2 : 1) - fs * 0.15, { valign: 'b' });
       });
     });
   }
 
-  const base = y(Math.max(min, 0));
-  ctx.nodes.push({ kind: 'line', x1: plot.x, y1: base, x2: plot.x + plot.w, y2: base, stroke: theme.colors.axis, width: theme.chart.axisWidth });
+  baseline(ctx, plot.x, plot.x + plot.w, y(Math.max(y.min, Math.min(0, y.max))));
   categoryLabels(ctx, xs, band, plot.y + plot.h + fs * 0.4);
 
   const ref = isArea && !percent ? sums : series[0].values.map(num);

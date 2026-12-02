@@ -1,0 +1,12 @@
+{
+  "id": "regions-ranking",
+  "type": "bar",
+  "orientation": "horizontal",
+  "title": "Revenue by region",
+  "subtitle": "EUR m",
+  "note": "Source: Internal reporting, FY2025",
+  "categories": ["Germany", "France", "United Kingdom", "Nordics", "Benelux", "Rest of Europe"],
+  "series": [{ "name": "Revenue", "values": [1480000, 1120000, 960000, 540000, 470000, 310000] }],
+  "labels": { "values": true, "scale": "millions", "decimals": 1 },
+  "axis": { "value": false, "line": true }
+}

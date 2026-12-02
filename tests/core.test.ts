@@ -36,7 +36,7 @@ test('validation reports all issues with locations', () => {
   assert.equal(err.issues.length, 2);
   assert.match(err.issues.join(), /values has 3 values, expected 2/);
   assert.match(err.issues.join(), /values\[1\] must be a number/);
-  assert.throws(() => normalizeSpec({ type: 'pie' }), /type must be one of/);
+  assert.throws(() => normalizeSpec({ type: 'radar' }), /type must be one of/);
 });
 
 test('normalisation fills defaults', () => {
@@ -73,4 +73,41 @@ test('CAGR and difference decorations', () => {
   const base = { type: 'bar', variant: 'stacked', categories: ['a', 'b', 'c'], series: [{ name: 's', values: [100, 110, 121] }] } as ChartSpec;
   assert.ok(texts({ ...base, decorations: [{ type: 'cagr', from: 0, to: 2 }] }).includes('CAGR +10.0%'));
   assert.ok(texts({ ...base, decorations: [{ type: 'difference', from: 0, to: 2 }] }).includes('+21 (+21%)'));
+});
+
+test('number formats: scale, prefix/suffix and parentheses', () => {
+  const t = DEFAULT_THEME;
+  assert.equal(formatNumber(1_500_000, t, { scale: 'millions', decimals: 1, suffix: 'm' }), '1.5m');
+  assert.equal(formatNumber(-2_000, t, { scale: 'thousands', prefix: '$', negative: 'parentheses' }), '($2)');
+  assert.equal(formatNumber(-3, t, {}), '−3');
+});
+
+test('title, subtitle and note are drawn; axis parts switch on and off', () => {
+  const base: ChartSpec = { type: 'bar', categories: ['a', 'b'], series: [{ name: 's', values: [1, 2] }] };
+  const all = texts({ ...base, title: 'Revenue', subtitle: 'EUR m', note: 'Source: X' });
+  for (const t of ['Revenue', 'EUR m', 'Source: X']) assert.ok(all.includes(t), t);
+  assert.ok(!texts({ ...base, axis: { categories: false } }).includes('a'));
+  const lines = (spec: ChartSpec) => layout(spec).nodes.filter((n) => n.kind === 'line').length;
+  assert.ok(lines({ ...base, axis: { value: true } }) > lines(base));
+  assert.equal(lines({ ...base, axis: { line: false } }), 0);
+  const ticks = texts({ ...base, axis: { value: true, min: 0, max: 10 } });
+  assert.ok(ticks.includes('10') && !ticks.includes('12'));
+});
+
+test('horizontal bars, per-point colours and pies', () => {
+  const bars = layout({ type: 'bar', orientation: 'horizontal', categories: ['a', 'b'], series: [{ name: 's', values: [1, 2], pointColors: [null, '#FF0000'] }] });
+  const rects = bars.nodes.filter((n) => n.kind === 'rect');
+  assert.equal(rects.length, 2);
+  assert.ok(rects[1].kind === 'rect' && rects[1].w > rects[0].w * 1.5 && rects[1].fill === '#FF0000');
+  const pie = layout({ type: 'pie', categories: ['x', 'y'], series: [{ name: 's', values: [3, 1] }] });
+  assert.equal(pie.nodes.filter((n) => n.kind === 'path' && n.ref).length, 2);
+  assert.ok(pie.nodes.some((n) => n.kind === 'text' && n.text === '75%'));
+  assert.throws(() => normalizeSpec({ type: 'pie', categories: ['x'], series: [{ name: 'a', values: [1] }, { name: 'b', values: [1] }] }), /one series/);
+});
+
+test('long category labels wrap instead of overflowing', () => {
+  const cats = ['A very long category name', 'Another long category name', 'Short'];
+  const scene = layout({ type: 'bar', categories: cats, series: [{ name: 's', values: [1, 2, 3] }], frame: { x: 0, y: 0, w: 300, h: 200 } });
+  assert.ok(scene.nodes.some((n) => n.kind === 'text' && n.text.includes('\n')));
+  assert.match(toSvg(scene), /<tspan/);
 });

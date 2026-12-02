@@ -2,6 +2,7 @@
  * JSON Schema for chart specs, used by `datum schema` and the MCP server so
  * agents know the exact format without reading the source.
  */
+import { CHART_TYPES } from './spec.ts';
 
 const color = { type: 'string', description: 'Hex (#1E3A8A) or theme key: accent1..accentN, positive, negative, total, muted' };
 const index = { type: 'integer', minimum: 0, description: '0-based category index' };
@@ -15,11 +16,15 @@ export const CHART_SCHEMA = {
   additionalProperties: false,
   properties: {
     id: { type: 'string', description: 'Stable chart id. Reuse it to update a chart; omit to create a new one.' },
-    type: { enum: ['bar', 'waterfall', 'line', 'area', 'mekko', 'gantt'] },
+    type: { enum: CHART_TYPES },
     variant: {
-      enum: ['clustered', 'stacked', 'percent'],
-      description: 'bar: clustered|stacked|percent. area: stacked|percent. mekko: percent (100%) | stacked (needs widths).',
+      enum: ['clustered', 'stacked', 'percent', 'pie', 'doughnut'],
+      description: 'bar: clustered|stacked|percent. area: stacked|percent. mekko: percent (100%) | stacked (needs widths). pie: pie|doughnut.',
     },
+    orientation: { enum: ['vertical', 'horizontal'], description: 'Bar charts: vertical columns (default) or horizontal bars.' },
+    title: { type: 'string', description: 'Chart title above the chart.' },
+    subtitle: { type: 'string', description: 'Line under the title, usually the unit, e.g. "EUR m".' },
+    note: { type: 'string', description: 'Small text below the chart, e.g. "Source: Annual report".' },
     categories: { type: 'array', items: { type: 'string' }, description: 'X-axis labels. Not used by gantt.' },
     series: {
       type: 'array',
@@ -34,6 +39,7 @@ export const CHART_SCHEMA = {
             description: 'One per category. Waterfall: first value is the start, later values are deltas, "=" draws a total.',
           },
           color,
+          pointColors: { type: 'array', items: { anyOf: [color, { type: 'null' }] }, description: 'Per-value colour overrides; null keeps the series colour. Pie: slice colours.' },
         },
       },
     },
@@ -59,12 +65,33 @@ export const CHART_SCHEMA = {
         values: { type: 'boolean' },
         totals: { type: 'boolean' },
         decimals: { type: 'integer', minimum: 0, maximum: 6 },
-        prefix: { type: 'string' },
-        suffix: { type: 'string' },
+        prefix: { type: 'string', description: 'e.g. "$"' },
+        suffix: { type: 'string', description: 'e.g. "m" or "%"' },
+        scale: { enum: ['none', 'thousands', 'millions', 'billions'], description: 'Divide values for display; pair with a suffix like "k" or "m".' },
+        negative: { enum: ['minus', 'parentheses'], description: 'Show -5 or (5).' },
+        percent: { type: 'boolean', description: '100% charts and pies: label shares in % (default true) or raw values.' },
       },
     },
-    legend: { enum: ['bottom', 'right', 'none'] },
-    axis: { type: 'boolean', description: 'Show a value axis with gridlines.' },
+    legend: { enum: ['top', 'bottom', 'right', 'none'] },
+    axis: {
+      description: 'true = value axis with gridlines. Or an object to switch each part on/off and fix the range.',
+      anyOf: [
+        { type: 'boolean' },
+        {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            value: { type: 'boolean', description: 'Value axis tick labels (default false).' },
+            gridlines: { type: 'boolean', description: 'Gridlines (default = value).' },
+            categories: { type: 'boolean', description: 'Category labels (default true).' },
+            line: { type: 'boolean', description: 'Baseline at zero (default true).' },
+            min: { type: 'number' },
+            max: { type: 'number' },
+          },
+        },
+      ],
+    },
+    markers: { type: 'boolean', description: 'Line charts: dots on data points (default true).' },
     decorations: {
       type: 'array',
       items: {
@@ -79,7 +106,14 @@ export const CHART_SCHEMA = {
       type: 'object',
       required: ['source'],
       description: 'Link to a file relative to the deck; refreshed by `datum refresh`.',
-      properties: { source: { type: 'string' }, sheet: { type: 'string' }, range: { type: 'string' }, transpose: { type: 'boolean' } },
+      properties: {
+        source: { type: 'string' },
+        sheet: { type: 'string' },
+        range: { type: 'string' },
+        name: { type: 'string', description: 'Named range in the workbook; preferred over sheet/range.' },
+        transpose: { type: 'boolean' },
+        updated: { type: 'string', description: 'Set automatically after each refresh.' },
+      },
     },
     frame: {
       type: 'object',
