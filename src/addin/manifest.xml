@@ -16,13 +16,20 @@
   <HighResolutionIconUrl DefaultValue="{BASE}assets/icon-64.png"/>
   <SupportUrl DefaultValue="https://github.com/RasmRo/DATUM"/>
   <AppDomains/>
-  <!-- PowerPoint draws the charts; Excel hands linked data over. API versions
-       are checked at runtime (PowerPointApi 1.8, ExcelApi 1.4), because a
-       manifest-level requirement would hide the add-in in one of the two. -->
+  <!-- PowerPoint draws the charts; Excel hands linked data over. App-specific
+       API versions are checked at runtime (PowerPointApi 1.8, ExcelApi 1.4),
+       because a manifest-level requirement would hide the add-in in one of
+       the two. The shared runtime keeps DATUM running while its pane is
+       closed, so linked charts keep updating (Office 2021 and later). -->
   <Hosts>
     <Host Name="Presentation"/>
     <Host Name="Workbook"/>
   </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="SharedRuntime" MinVersion="1.1"/>
+    </Sets>
+  </Requirements>
   <DefaultSettings>
     <SourceLocation DefaultValue="{BASE}taskpane.html"/>
   </DefaultSettings>
@@ -30,6 +37,9 @@
   <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
     <Hosts>
       <Host xsi:type="Presentation">
+        <Runtimes>
+          <Runtime resid="Taskpane.Url" lifetime="long"/>
+        </Runtimes>
         <DesktopFormFactor>
           <FunctionFile resid="Taskpane.Url"/>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
@@ -53,7 +63,6 @@
                     <bt:Image size="80" resid="Icon.80"/>
                   </Icon>
                   <Action xsi:type="ShowTaskpane">
-                    <TaskpaneId>DatumPane</TaskpaneId>
                     <SourceLocation resid="Taskpane.Url"/>
                   </Action>
                 </Control>
@@ -63,6 +72,9 @@
         </DesktopFormFactor>
       </Host>
       <Host xsi:type="Workbook">
+        <Runtimes>
+          <Runtime resid="Taskpane.Url" lifetime="long"/>
+        </Runtimes>
         <DesktopFormFactor>
           <FunctionFile resid="Taskpane.Url"/>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
@@ -86,7 +98,6 @@
                     <bt:Image size="80" resid="Icon.80"/>
                   </Icon>
                   <Action xsi:type="ShowTaskpane">
-                    <TaskpaneId>DatumPane</TaskpaneId>
                     <SourceLocation resid="Taskpane.Url"/>
                   </Action>
                 </Control>
