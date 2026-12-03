@@ -27,7 +27,8 @@ DATUM has two parts: the **DATUM add-in** inside PowerPoint and Excel, and **DAT
 
    Or download [datum-desktop.zip](https://rasmro.github.io/DATUM/datum-desktop.zip), unzip it and double-click **install.cmd**. If Windows warns about an unknown publisher, click **More info › Run anyway**.
 2. Windows asks whether to install a certificate for *DATUM Desktop localhost*. Click **Yes**: Office uses it to open DATUM from your own computer.
-3. Restart PowerPoint and Excel. **DATUM** is on the **Home** tab.
+3. The installer ends with a checklist. Every line should start with **OK**; a line marked **FIX** says what to do.
+4. Restart PowerPoint and Excel. **DATUM** is on the **Home** tab. If it isn't, choose **Home › Add-ins** and pick **DATUM** under *Developer Add-ins* (once per app).
 
 ### Mac
 
@@ -39,7 +40,8 @@ DATUM has two parts: the **DATUM add-in** inside PowerPoint and Excel, and **DAT
    ```
 
 3. Enter your Mac password when asked; this trusts the DATUM certificate. If macOS asks whether Terminal may access data from other apps, click **Allow**; this is how DATUM adds itself to PowerPoint and Excel.
-4. Open PowerPoint. The first time, choose **Home › Add-ins** and pick **DATUM** under *Developer Add-ins*. After that, **DATUM** is on the **Home** tab. Do the same once in Excel.
+4. The installer ends with a checklist. Every line should start with **OK**; a line marked **FIX** says what to do.
+5. Open PowerPoint. The first time, choose **Home › Add-ins** and pick **DATUM** under *Developer Add-ins*. After that, **DATUM** is on the **Home** tab. Do the same once in Excel.
 
 Use your company's install link instead of `rasmro.github.io/DATUM` if it has its own build (for example with the company theme).
 
@@ -50,6 +52,7 @@ In **PowerPoint on the web**, or if your IT team adds DATUM for everyone (they u
 ### Checking and removing
 
 - To check that DATUM Desktop is running, open [https://localhost:32886](https://localhost:32886) in your browser. The page says *DATUM Desktop is running*. It starts by itself when you sign in.
+- To check the whole setup, run the installer again: it is safe to repeat and ends with the same checklist.
 - To remove DATUM: on Windows, run **uninstall.cmd** in `%LOCALAPPDATA%\DATUM`. On a Mac, run `bash ~/Library/Application\ Support/DATUM/uninstall.sh` in Terminal. Both remove the add-in, the certificate and the startup entry. Your presentations and charts are not affected.
 
 ## Your first chart
@@ -213,10 +216,11 @@ It starts by itself when you sign in and uses almost no memory or processor time
 It adds a folder (`%LOCALAPPDATA%\DATUM` on Windows, `~/Library/Application Support/DATUM` on a Mac), a certificate for `localhost` that only your user account trusts, the DATUM add-in in PowerPoint and Excel, and a startup entry. The uninstaller removes all of it.
 
 **DATUM doesn't appear in PowerPoint, or its pane shows an error.**
-1. Open [https://localhost:32886](https://localhost:32886) in your browser. If the page doesn't say *DATUM Desktop is running*, run the installer again. It is safe to run it more than once.
+1. Run the installer again. It is safe to run it more than once, and it ends with a checklist: fix every line marked **FIX**.
 2. Quit PowerPoint and Excel completely and start them again.
-3. On a Mac, the first time, choose DATUM under **Home › Add-ins › Developer Add-ins**.
+3. Choose **Home › Add-ins** and look for DATUM under *Developer Add-ins*. Pick it once; after that it is on the **Home** tab.
 4. On Windows, if DATUM still doesn't show, quit Office, delete the contents of `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef`, then start PowerPoint again. This clears Office's add-in cache.
+5. On a work or school account, your organisation may block add-ins that aren't deployed by IT. The checklist mentions it when it finds such a policy. Ask IT to deploy DATUM (see [Without installing anything](#without-installing-anything)) or to allow it.
 
 **macOS asks whether "node" may access a folder.**
 DATUM Desktop runs on Node.js. It reads the workbooks your charts are linked to, so macOS asks once per protected folder (Documents, Desktop, OneDrive). Click **Allow**.

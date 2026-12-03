@@ -85,19 +85,18 @@ export function ensureCert(): { pair: CertPair; fresh: boolean; old?: string } {
 }
 
 /** Asks the OS to trust the certificate (shows a confirmation dialog). */
-function trust(pem: string, log: (s: string) => void): boolean {
+function trust(log: (s: string) => void): void {
   const file = certFiles().cert;
   if (isWin) {
     log('Windows asks you to confirm the DATUM certificate: click Yes.');
-    return spawnSync('certutil', ['-user', '-addstore', 'Root', file], { stdio: 'ignore' }).status === 0;
-  }
-  if (isMac) {
+    spawnSync('certutil', ['-user', '-addstore', 'Root', file], { stdio: 'ignore' });
+  } else if (isMac) {
     log('macOS asks for your password to trust the DATUM certificate.');
     const keychain = join(homedir(), 'Library', 'Keychains', 'login.keychain-db');
-    return spawnSync('security', ['add-trusted-cert', '-r', 'trustRoot', '-p', 'ssl', '-k', keychain, file], { stdio: 'inherit' }).status === 0;
+    spawnSync('security', ['add-trusted-cert', '-r', 'trustRoot', '-p', 'ssl', '-k', keychain, file], { stdio: 'inherit' });
+  } else {
+    log(`Trust ${file} in your browser to use the task pane (Linux has no system-wide step).`);
   }
-  log(`Trust ${file} in your browser to use the task pane (Linux has no system-wide step).`);
-  return pem.length > 0;
 }
 
 /** Removes a certificate from the trusted list. */
@@ -167,9 +166,40 @@ function unregister(): void {
 
 /** The apps the add-in is registered with. */
 function registered(): string[] {
-  if (isWin) return spawnSync('reg', ['query', WEF_KEY, '/v', DESKTOP_ID], { stdio: 'ignore' }).status === 0 ? APPS.map((a) => a.name) : [];
+  if (isWin) return addinFiles().length ? APPS.map((a) => a.name) : [];
   if (isMac) return APPS.filter((a) => existsSync(macPaths(a.id).file)).map((a) => a.name);
   return [];
+}
+
+/** The add-in files Office reads: the one in the registry (Windows), the copies in the apps (macOS). */
+function addinFiles(): string[] {
+  if (isWin) {
+    const r = spawnSync('reg', ['query', WEF_KEY, '/v', DESKTOP_ID], { encoding: 'utf8' });
+    const path = r.status === 0 ? /REG_SZ\s+(.+?)\s*$/m.exec(r.stdout)?.[1] : undefined;
+    return path ? [path] : [];
+  }
+  return isMac ? APPS.map((a) => macPaths(a.id).file).filter((f) => existsSync(f)) : [];
+}
+
+/** The add-in file this version of DATUM writes. */
+function addinXml(port: number, version: string): string {
+  return renderManifest(readFileSync(findPackage().template, 'utf8'), `https://localhost:${port}/`, version, DESKTOP_ID);
+}
+
+/** Microsoft 365 / Office version (Windows, Click-to-Run), or null when not found. */
+function officeVersion(): string | null {
+  if (!isWin) return null;
+  const r = spawnSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Office\\ClickToRun\\Configuration', '/v', 'VersionToReport'], { encoding: 'utf8' });
+  return r.status === 0 ? (/REG_SZ\s+(\S+)/.exec(r.stdout)?.[1] ?? null) : null;
+}
+
+/** Office add-in policies set by an organisation (Windows), as "name = value". */
+function addinPolicies(): string[] {
+  if (!isWin) return [];
+  return ['HKCU', 'HKLM'].flatMap((hive) => {
+    const r = spawnSync('reg', ['query', `${hive}\\Software\\Policies\\Microsoft\\Office\\16.0\\WEF`, '/s'], { encoding: 'utf8' });
+    return r.status === 0 ? [...r.stdout.matchAll(/^ {4}(.+?) {4}REG_\w+ {4}(.*)$/gm)].map((m) => `${m[1]} = ${m[2].trim()}`) : [];
+  });
 }
 
 // ------------------------------------------------------------- autostart
@@ -276,46 +306,38 @@ export interface InstallOptions {
  * Returns:
  *   What was set up, for the CLI to print.
  */
-export async function install(opts: InstallOptions): Promise<Record<string, unknown>> {
+export async function install(opts: InstallOptions): Promise<Status & { next: string }> {
   const port = opts.port ?? DEFAULT_PORT;
   const pkg = findPackage();
   mkdirSync(appDir(), { recursive: true });
   if (opts.theme) copyFileSync(opts.theme, join(pkg.root, 'theme.json'));
 
   const cert = ensureCert();
-  let isTrusted = trusted();
-  if (cert.fresh || !isTrusted) {
+  if (cert.fresh || !trusted()) {
     if (cert.old && cert.old !== cert.pair.cert) untrust(cert.old);
-    isTrusted = trust(cert.pair.cert, opts.log);
+    trust(opts.log);
   }
 
-  if (isWin || isMac) opts.log(!isTrusted ? 'Certificate NOT trusted: DATUM will not open in Office. Run the installer again and confirm.' : 'Certificate for https://localhost trusted.');
-
   const manifest = join(appDir(), 'manifest.xml');
-  writeFileSync(manifest, renderManifest(readFileSync(pkg.template, 'utf8'), `https://localhost:${port}/`, opts.version, DESKTOP_ID));
-  const apps = register(manifest, opts.log);
-  if (apps.length) opts.log(`Add-in registered with ${apps.join(' and ')}.`);
+  writeFileSync(manifest, addinXml(port, opts.version));
+  register(manifest, opts.log);
 
   await stop(port);
   enableAutostart(pkg.script, port);
   start(pkg.script, port);
-  let up = null;
-  for (let i = 0; i < 50 && !(up = await running(port)); i++) await sleep(200);
-  opts.log(up ? `DATUM Desktop is running on https://localhost:${port}/${isWin || isMac ? ' and starts when you sign in' : ''}.` : `DATUM Desktop did not start: see ${join(appDir(), 'datum.log')}.`);
+  for (let i = 0; i < 50 && !(await running(port)); i++) await sleep(200);
 
   return {
-    installed: appDir(),
-    certificateTrusted: isTrusted,
-    manifest,
-    registeredWith: apps,
-    running: Boolean(up),
-    url: `https://localhost:${port}/`,
-    next: isWin || isMac ? 'Restart PowerPoint and Excel, then open Home › DATUM › Charts.' : 'Linux: Office desktop is not available; use https://localhost:' + port + '/ in a browser.',
+    ...(await status(port, opts.version)),
+    next:
+      isWin || isMac
+        ? 'Restart PowerPoint and Excel: DATUM is on the Home tab. If it is not, choose Home › Add-ins and pick DATUM under Developer Add-ins (once per app).'
+        : `Office desktop is not available on Linux; open https://localhost:${port}/ in a browser.`,
   };
 }
 
 /** Stops DATUM Desktop and removes everything `install` set up (except the program folder). */
-export async function uninstall(port = DEFAULT_PORT): Promise<Record<string, unknown>> {
+export async function uninstall(port = DEFAULT_PORT): Promise<{ removed: boolean; folder: string; note: string }> {
   await stop(port);
   disableAutostart();
   unregister();
@@ -323,21 +345,107 @@ export async function uninstall(port = DEFAULT_PORT): Promise<Record<string, unk
   if (existsSync(f.cert)) untrust(readFileSync(f.cert, 'utf8'));
   rmSync(dirname(f.cert), { recursive: true, force: true });
   rmSync(join(appDir(), 'manifest.xml'), { force: true });
-  return { removed: true, folder: appDir(), note: 'Restart PowerPoint and Excel. You can delete the folder above.' };
+  return { removed: true, folder: appDir(), note: `DATUM Desktop removed. Restart PowerPoint and Excel. You can delete ${appDir()}.` };
 }
 
-/** Reports what is installed and running, for troubleshooting. */
-export async function status(port = DEFAULT_PORT): Promise<Record<string, unknown>> {
+/** One line of the status checklist. */
+export interface Check {
+  /** `problem`: DATUM won't work until it is fixed; `warning`: it may not. */
+  level: 'ok' | 'warning' | 'problem';
+  text: string;
+}
+
+/** What `status` reports. */
+export interface Status {
+  folder: string;
+  running: string;
+  url: string;
+  certificate: { file: string; trusted: boolean | null; renewSoon: boolean } | 'missing';
+  registeredWith: string[];
+  addinFiles: string[];
+  startsAtSignIn: boolean;
+  office: string | null;
+  policies: string[];
+  /** Everything above as a checklist, each problem with its fix. */
+  checks: Check[];
+}
+
+/**
+ * Reports what is installed and running, as data and as a checklist.
+ *
+ * Args:
+ *   port: Port DATUM Desktop was installed with.
+ *   version: Version of this DATUM, to spot an outdated add-in file.
+ *
+ * Returns:
+ *   The status, with `checks` naming each problem and its fix.
+ */
+export async function status(port = DEFAULT_PORT, version = 'dev'): Promise<Status> {
   const f = certFiles();
   const up = await running(port);
+  const cert = existsSync(f.cert) ? trusted() : false;
+  const apps = registered();
+  const files = addinFiles();
+  let expected: string | null = null;
+  try {
+    expected = addinXml(port, version);
+  } catch {
+    // No task pane next to this program (source checkout not built): skip the comparison.
+  }
+  const current = files.length > 0 && files.every((p) => existsSync(p) && (expected === null || readFileSync(p, 'utf8') === expected));
+  const autostart = isWin ? spawnSync('reg', ['query', RUN_KEY, '/v', 'DATUM Desktop'], { stdio: 'ignore' }).status === 0 : isMac && existsSync(plistPath());
+  const office = officeVersion();
+  const policies = addinPolicies();
+
+  const checks: Check[] = [];
+  const check = (ok: boolean, good: string, bad: string, level: Check['level'] = 'problem') => checks.push(ok ? { level: 'ok', text: good } : { level, text: bad });
+  check(Boolean(up), `DATUM Desktop ${up?.version} is running on https://localhost:${port}/.`, `DATUM Desktop is not running (log: ${join(appDir(), 'datum.log')}). Run the installer again.`);
+  if (isWin || isMac) {
+    check(cert === true, 'The certificate for https://localhost is trusted.', 'The certificate for https://localhost is not trusted. Run the installer again and confirm the security prompt.');
+    const missing = APPS.filter((a) => !apps.includes(a.name)).map((a) => a.name);
+    check(
+      current && !missing.length,
+      'The add-in is registered with PowerPoint and Excel.',
+      !apps.length
+        ? 'The add-in is not registered with PowerPoint and Excel. Run the installer again.'
+        : !current
+          ? 'The add-in file Office reads is missing or out of date. Run the installer again.'
+          : `${missing.join(' and ')} has no DATUM yet: open it once, then run the installer again.`,
+    );
+    check(autostart, 'DATUM Desktop starts when you sign in.', 'DATUM Desktop does not start when you sign in. Run the installer again.');
+  }
+  if (isWin) {
+    check(Boolean(office), `Microsoft 365 / Office ${office} is installed.`, 'Microsoft 365 desktop apps were not found. DATUM needs Microsoft 365 or Office 2021 or later.', 'warning');
+    if (policies.length) checks.push({ level: 'warning', text: `Your organisation sets Office add-in policies (${policies.join(', ')}). If DATUM does not show up, ask IT to allow sideloaded add-ins.` });
+  }
+
   return {
     folder: appDir(),
     running: up ? `yes (version ${up.version}, process ${up.pid})` : 'no',
     url: `https://localhost:${port}/`,
-    certificate: existsSync(f.cert) ? { file: f.cert, trusted: trusted(), renewSoon: needsRenewal(readFileSync(f.cert, 'utf8')) } : 'missing',
-    registeredWith: registered(),
-    startsAtSignIn: isWin ? spawnSync('reg', ['query', RUN_KEY, '/v', 'DATUM Desktop'], { stdio: 'ignore' }).status === 0 : isMac ? existsSync(plistPath()) : false,
+    certificate: existsSync(f.cert) ? { file: f.cert, trusted: cert, renewSoon: needsRenewal(readFileSync(f.cert, 'utf8')) } : 'missing',
+    registeredWith: apps,
+    addinFiles: files,
+    startsAtSignIn: autostart,
+    office,
+    policies,
+    checks,
   };
+}
+
+/**
+ * Formats the checklist for a person at a terminal.
+ *
+ * Args:
+ *   s: Result of `status` or `install`.
+ *
+ * Returns:
+ *   One line per check ("OK", "NOTE" or "FIX"), then the next step if any.
+ */
+export function checklist(s: Status & { next?: string }): string {
+  const tag = { ok: 'OK  ', warning: 'NOTE', problem: 'FIX ' };
+  const lines = s.checks.map((c) => `  ${tag[c.level]}  ${c.text}`);
+  return [...lines, ...(s.next ? ['', s.next] : [])].join('\n');
 }
 
 /**

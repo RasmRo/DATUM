@@ -155,3 +155,15 @@ test('server serves the pane and only answers its own pages', async () => {
     await server.close();
   }
 });
+
+test('status names each problem with its fix', async () => {
+  process.env.XDG_DATA_HOME = tmp();
+  const { checklist, status } = await import('../src/desktop/install.ts');
+  const s = await status(43000 + Math.floor(Math.random() * 2000), '0.1.0');
+  assert.equal(s.running, 'no');
+  assert.equal(s.checks[0].level, 'problem');
+  assert.match(s.checks[0].text, /not running.*Run the installer again/);
+  const text = checklist({ ...s, next: 'Restart Office.' });
+  assert.ok(text.startsWith('  FIX   DATUM Desktop is not running'));
+  assert.ok(text.endsWith('\n\nRestart Office.'));
+});

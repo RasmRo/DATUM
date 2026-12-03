@@ -57,17 +57,17 @@ main() {
     rm -rf "$TMPN"
   fi
 
-  # 3. Certificate, PowerPoint and Excel add-in, start at login. Progress goes
-  #    to the terminal; the JSON summary (for scripts) is dropped.
+  # 3. Certificate, PowerPoint and Excel add-in, start at login. DATUM
+  #    prints a checklist of the result.
   if [ "$OS" = darwin ]; then
     echo "macOS may ask two things: your password (to trust the DATUM certificate),"
     echo "and whether Terminal may access data from other apps (to add DATUM to"
     echo "PowerPoint and Excel). Please allow both."
   fi
-  "$NODE" "$DIR/datum.mjs" install "$@" >/dev/null
   echo
-  echo "Done. Restart PowerPoint and Excel. The first time, open DATUM from Home > Add-ins"
-  echo "(Developer Add-ins); after that it is on the Home tab."
+  "$NODE" "$DIR/datum.mjs" install "$@"
+  echo
+  echo "Done. Lines marked FIX need attention; run this installer again to re-check."
   echo "To remove DATUM later: bash \"$DIR/uninstall.sh\""
 }
 

@@ -51,7 +51,7 @@ Or download [`datum-desktop.zip`](https://rasmro.github.io/DATUM/datum-desktop.z
 2. creates a certificate for `https://localhost` and asks you to trust it (one confirmation dialog);
 3. adds the DATUM add-in to PowerPoint and Excel, and starts DATUM Desktop now and at every sign-in.
 
-Restart PowerPoint and Excel, then click **Home › DATUM › Charts** (on a Mac, the first time: **Home › Add-ins › Developer Add-ins › DATUM**). Pick a chart type (or paste cells from Excel) and press **Insert chart**. The [user guide](docs/user-guide.md) walks through everything, including the Excel link. To remove DATUM, run `uninstall.cmd` or `uninstall.sh` in the same folder.
+The installer ends with a checklist (lines marked **FIX** say what to do). Restart PowerPoint and Excel, then click **Home › DATUM › Charts** (if it isn't there yet: **Home › Add-ins › Developer Add-ins › DATUM**, once). Pick a chart type (or paste cells from Excel) and press **Insert chart**. The [user guide](docs/user-guide.md) walks through everything, including the Excel link. To remove DATUM, run `uninstall.cmd` or `uninstall.sh` in the same folder.
 
 **PowerPoint on the web, or deployed by IT:** the install page ([rasmro.github.io/DATUM](https://rasmro.github.io/DATUM/)) also offers the add-in file on its own. Upload it under **Home › Add-ins › More add-ins › My add-ins › Upload my add-in**, or deploy it to everyone in the **Microsoft 365 admin center › Settings › Integrated apps**. Without DATUM Desktop, linked charts update on **Update** after saving the workbook, instead of live.
 

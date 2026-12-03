@@ -65,11 +65,15 @@
     Remove-Item $Zip -Force
   }
 
-  # 3. Certificate, PowerPoint and Excel add-in, start at sign-in. Progress
-  #    goes to the console; the JSON summary (for scripts) is dropped.
-  & $Node (Join-Path $Dir 'datum.mjs') install @args | Out-Null
+  # 3. Certificate, PowerPoint and Excel add-in, start at sign-in. DATUM
+  #    prints a checklist of the result. Its output is not piped or
+  #    redirected: Windows PowerShell would turn the progress lines on stderr
+  #    into errors and, with 'Stop', abort before the add-in is registered.
+  Write-Host ''
+  $ErrorActionPreference = 'Continue'
+  & $Node (Join-Path $Dir 'datum.mjs') install @args
   if ($LASTEXITCODE -ne 0) { throw 'DATUM Desktop could not be set up (see the message above).' }
   Write-Host ''
-  Write-Host 'Done. Restart PowerPoint and Excel: DATUM is on the Home tab.' -ForegroundColor Green
+  Write-Host 'Done. Lines marked FIX need attention; run this installer again to re-check.' -ForegroundColor Green
   Write-Host "To remove DATUM later, run uninstall.cmd in $Dir"
 } @args

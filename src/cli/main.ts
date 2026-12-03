@@ -2,6 +2,8 @@
 /**
  * `datum` command-line interface. Output is JSON wherever it is data, so
  * scripts and agents can parse it; errors go to stderr with exit code 1.
+ * install, uninstall and status print a readable checklist instead when run
+ * in a terminal.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -46,7 +48,7 @@ DATUM Desktop (live Excel links, in-place updates; Windows and macOS)
   install [--port N] [--theme t.json]       Set up for this user: certificate, PowerPoint
                                             and Excel add-in, start at sign-in
   uninstall                                 Remove all of that again
-  status                                    What is installed and running
+  status                                    Check the setup: what works, what to fix
   serve [--port N]                          Run the local server in the foreground
 
 Options: -h, --help   -v, --version`;
@@ -156,8 +158,14 @@ async function main(argv: string[]): Promise<void> {
       const port = o.port ? Number(o.port) : undefined;
       if (port !== undefined && !(port > 0 && port < 65536)) throw new Error('--port must be a number between 1 and 65535');
       if (cmd === 'serve') return desktop.serve(port ?? desktop.DEFAULT_PORT, VERSION);
-      if (cmd === 'install') return out(await desktop.install({ port, theme: o.theme, version: VERSION, log: (l) => process.stderr.write(`${l}\n`) }));
-      return out(cmd === 'status' ? await desktop.status(port) : await desktop.uninstall(port));
+      // A person at a terminal gets a checklist; scripts and agents get JSON.
+      const human = process.stdout.isTTY && !o.output;
+      if (cmd === 'uninstall') {
+        const r = await desktop.uninstall(port);
+        return out(human ? r.note : r);
+      }
+      const r = cmd === 'status' ? await desktop.status(port, VERSION) : await desktop.install({ port, theme: o.theme, version: VERSION, log: (l) => process.stderr.write(`${l}\n`) });
+      return out(human ? desktop.checklist(r) : r);
     }
     default:
       throw new Error(`Unknown command "${cmd}". Run: datum --help`);
