@@ -15,6 +15,16 @@ Office silently ignores an add-in whose manifest breaks the XML schema: DATUM th
 
 Node 22.18+ runs the TypeScript sources directly (type stripping), so `node src/cli/main.ts` works without a build step.
 
+## Testing in Office on Windows
+
+`npm run build`, then run `dist\desktop\install.cmd`: it installs this build to `%LOCALAPPDATA%\DATUM` exactly as users get it and ends with the status checklist (`npm run datum -- status` shows it again).
+
+DATUM registers the add-in the way Microsoft's `office-addin-dev-settings register` does: a value under `HKCU\Software\Microsoft\Office\16.0\WEF\Developer` whose name is the add-in id (`6f1e2c3a-5d47-4b8e-9a31-0c2d7e9b4f58`) and whose data is the path of `%LOCALAPPDATA%\DATUM\manifest.xml`. When DATUM doesn't show up (not on the Home tab, not under **Home › Add-ins › Developer Add-ins**):
+
+1. **Which Office runs.** Start PowerPoint, then in PowerShell: `Get-Process POWERPNT | Select-Object Path, ProductVersion`. The usual Microsoft 365 install lives in `C:\Program Files\Microsoft Office\root\Office16`, the Microsoft Store version in `C:\Program Files\WindowsApps\…`. The checklist reports it too.
+2. **Office's own log** ([runtime logging](https://learn.microsoft.com/office/dev/add-ins/testing/runtime-logging)): `reg add "HKCU\Software\Microsoft\Office\16.0\WEF\Developer\RuntimeLogging" /ve /d "$env:TEMP\office-addins.log" /f`, quit Office completely (no `POWERPNT.EXE` left in Task Manager), start PowerPoint, and search the log for the add-in id (`SolutionId`). Remove the key afterwards: logging slows Office down.
+3. **Office's add-in cache.** Quit Office and empty `%LOCALAPPDATA%\Microsoft\Office\16.0\Wef`.
+
 ## Layout
 
 ```

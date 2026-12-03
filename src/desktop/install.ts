@@ -186,11 +186,30 @@ function addinXml(port: number, version: string): string {
   return renderManifest(readFileSync(findPackage().template, 'utf8'), `https://localhost:${port}/`, version, DESKTOP_ID);
 }
 
-/** Microsoft 365 / Office version (Windows, Click-to-Run), or null when not found. */
-function officeVersion(): string | null {
+/** The desktop Office on this PC (Windows). */
+export interface Office {
+  /** `click-to-run`: installed from microsoft365.com; `store`: Microsoft Store version; `other`: e.g. a volume-licence (MSI) install. */
+  kind: 'click-to-run' | 'store' | 'other';
+  version?: string;
+  /** Where PowerPoint is (`other` only). */
+  path?: string;
+}
+
+/** Finds out how Office is installed (Windows), or null when there's no desktop PowerPoint. */
+function findOffice(): Office | null {
   if (!isWin) return null;
-  const r = spawnSync('reg', ['query', 'HKLM\\SOFTWARE\\Microsoft\\Office\\ClickToRun\\Configuration', '/v', 'VersionToReport'], { encoding: 'utf8' });
-  return r.status === 0 ? (/REG_SZ\s+(\S+)/.exec(r.stdout)?.[1] ?? null) : null;
+  const query = (key: string, value?: string) => {
+    const r = spawnSync('reg', ['query', key, ...(value ? ['/v', value] : ['/ve'])], { encoding: 'utf8' });
+    return r.status === 0 ? /REG_(?:EXPAND_)?SZ\s+(.+?)\s*$/m.exec(r.stdout)?.[1] : undefined;
+  };
+  const version = query('HKLM\\SOFTWARE\\Microsoft\\Office\\ClickToRun\\Configuration', 'VersionToReport');
+  if (version) return { kind: 'click-to-run', version };
+  // The Microsoft Store version is an app package with its own copy of the registry.
+  const appx = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', "Get-AppxPackage -Name 'Microsoft.Office.Desktop*' | Select-Object -First 1 -ExpandProperty Version"], { encoding: 'utf8', windowsHide: true });
+  const store = appx.status === 0 ? appx.stdout.trim() : '';
+  if (store) return { kind: 'store', version: store };
+  const path = query('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\powerpnt.exe');
+  return path ? { kind: 'other', path } : null;
 }
 
 /** Office add-in policies set by an organisation (Windows), as "name = value". */
@@ -364,7 +383,7 @@ export interface Status {
   registeredWith: string[];
   addinFiles: string[];
   startsAtSignIn: boolean;
-  office: string | null;
+  office: Office | null;
   policies: string[];
   /** Everything above as a checklist, each problem with its fix. */
   checks: Check[];
@@ -394,7 +413,7 @@ export async function status(port = DEFAULT_PORT, version = 'dev'): Promise<Stat
   }
   const current = files.length > 0 && files.every((p) => existsSync(p) && (expected === null || readFileSync(p, 'utf8') === expected));
   const autostart = isWin ? spawnSync('reg', ['query', RUN_KEY, '/v', 'DATUM Desktop'], { stdio: 'ignore' }).status === 0 : isMac && existsSync(plistPath());
-  const office = officeVersion();
+  const office = findOffice();
   const policies = addinPolicies();
 
   const checks: Check[] = [];
@@ -415,7 +434,10 @@ export async function status(port = DEFAULT_PORT, version = 'dev'): Promise<Stat
     check(autostart, 'DATUM Desktop starts when you sign in.', 'DATUM Desktop does not start when you sign in. Run the installer again.');
   }
   if (isWin) {
-    check(Boolean(office), `Microsoft 365 / Office ${office} is installed.`, 'Microsoft 365 desktop apps were not found. DATUM needs Microsoft 365 or Office 2021 or later.', 'warning');
+    if (office?.kind === 'click-to-run') checks.push({ level: 'ok', text: `Microsoft 365 / Office ${office.version} is installed.` });
+    else if (office?.kind === 'store') checks.push({ level: 'warning', text: `Office is the Microsoft Store version (${office.version}). It keeps its own copy of Office settings, so it may not see DATUM.` });
+    else if (office) checks.push({ level: 'warning', text: `PowerPoint is at ${office.path}, but Microsoft 365 was not found. DATUM needs Microsoft 365 or Office 2021 or later.` });
+    else checks.push({ level: 'warning', text: 'No desktop PowerPoint found. For PowerPoint in the browser, see "Without installing anything" in the user guide.' });
     if (policies.length) checks.push({ level: 'warning', text: `Your organisation sets Office add-in policies (${policies.join(', ')}). If DATUM does not show up, ask IT to allow sideloaded add-ins.` });
   }
 
