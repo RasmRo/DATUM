@@ -20,6 +20,7 @@
     "test": "node --test \"tests/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
+    "validate:manifest": "npm run build && npx --yes office-addin-manifest@3 validate dist/addin/manifest.xml",
     "prepublishOnly": "npm run check && npm run build",
     "datum": "node src/cli/main.ts"
   },

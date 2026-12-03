@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Template: the build replaces {BASE} with the add-in URL and {VERSION} with the package version.
+     Office wants version 1.0 or later, so the manifest version is "1." + the package version
+     (0.1.0 -> 1.0.1.0), which still rises with every release.
+     Office silently ignores a manifest that breaks its XML schema: run "npm run validate:manifest" after edits.
      Forks that publish their own add-in must change <Id> to a new GUID. -->
 <OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -7,7 +10,7 @@
            xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides"
            xsi:type="TaskPaneApp">
   <Id>30e7c95e-8677-4730-86fc-adf2f5a190ca</Id>
-  <Version>{VERSION}.0</Version>
+  <Version>1.{VERSION}</Version>
   <ProviderName>DATUM contributors</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="DATUM"/>
@@ -15,7 +18,6 @@
   <IconUrl DefaultValue="{BASE}assets/icon-32.png"/>
   <HighResolutionIconUrl DefaultValue="{BASE}assets/icon-64.png"/>
   <SupportUrl DefaultValue="https://github.com/RasmRo/DATUM"/>
-  <AppDomains/>
   <!-- PowerPoint draws the charts; Excel hands linked data over. App-specific
        API versions are checked at runtime (PowerPointApi 1.8, ExcelApi 1.4),
        because a manifest-level requirement would hide the add-in in one of

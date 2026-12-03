@@ -8,7 +8,10 @@ Thanks for helping. DATUM's credo is **simple is best**: few dependencies, small
 npm install
 npm run check   # typecheck + tests (node:test, no extra framework)
 npm run dev     # add-in at https://localhost:3000, also a browser playground
+npm run validate:manifest   # Microsoft's add-in manifest check (sends the manifest to Microsoft)
 ```
+
+Office silently ignores an add-in whose manifest breaks the XML schema: DATUM then just doesn't appear. `tests/manifest.test.ts` catches the usual mistakes offline; after changing `src/addin/manifest.xml`, also run `npm run validate:manifest`.
 
 Node 22.18+ runs the TypeScript sources directly (type stripping), so `node src/cli/main.ts` works without a build step.
 

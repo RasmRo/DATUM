@@ -132,7 +132,7 @@ test('server serves the pane and only answers its own pages', async () => {
     assert.equal((await call(port, '/../package.json')).status, 404);
     const manifest = (await call(port, '/manifest.xml')).body;
     assert.match(manifest, new RegExp(`https://localhost:${port}/taskpane.html`));
-    assert.match(manifest, /<Version>1\.2\.3\.0<\/Version>/);
+    assert.match(manifest, /<Version>1\.1\.2\.3<\/Version>/);
 
     assert.equal(JSON.parse((await call(port, '/api/status')).body).app, 'DATUM Desktop');
     // DNS rebinding, other web sites and cross-site requests are refused.
