@@ -15,7 +15,7 @@ set -euo pipefail
 # Everything runs in main, so "curl | bash" reads the whole script before any
 # step starts (a program reading stdin cannot swallow the rest of it).
 main() {
-  local BASE='{BASE}' DIR OS HERE TMP NODE
+  local DIR OS HERE TMP NODE
   case "$(uname -s)" in
     Darwin) DIR="$HOME/Library/Application Support/DATUM"; OS=darwin ;;
     Linux) DIR="${XDG_DATA_HOME:-$HOME/.local/share}/datum"; OS=linux ;;
@@ -29,7 +29,7 @@ main() {
   if [ ! -f "$HERE/datum.mjs" ]; then
     echo "Downloading DATUM..."
     TMP="$(mktemp -d)"
-    curl -fsSL "${BASE}datum-desktop.zip" -o "$TMP/datum.zip"
+    curl -fsSL '{ZIP}' -o "$TMP/datum.zip"
     unzip -q "$TMP/datum.zip" -d "$TMP/pkg"
     HERE="$TMP/pkg"
   fi

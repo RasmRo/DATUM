@@ -1,6 +1,6 @@
 {
   "name": "@aqentra/datum",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Open-source, agent-friendly charts for PowerPoint: data-driven columns, waterfalls, Mekko and Gantt as native shapes, linked to Excel, with corporate themes and an MCP server.",
   "license": "Apache-2.0",
   "homepage": "https://datum.aqentra.ai/",

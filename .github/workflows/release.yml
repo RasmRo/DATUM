@@ -27,7 +27,11 @@ jobs:
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
       - run: npm run check
       - run: npm publish --access public --provenance
+      # The DATUM Desktop package for the installers, built for DATUM's site. Attached to the
+      # release, where GitHub counts its downloads (the installers fetch releases/latest).
+      - name: Build datum-desktop.zip
+        run: npm run build -- --base-url "${{ vars.DATUM_BASE_URL || 'https://datum.aqentra.ai/' }}" --download-url "https://github.com/${{ github.repository }}/releases/latest/download/datum-desktop.zip"
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "DATUM $GITHUB_REF_NAME"
+        run: gh release create "$GITHUB_REF_NAME" dist/addin/datum-desktop.zip --verify-tag --generate-notes --title "DATUM $GITHUB_REF_NAME"

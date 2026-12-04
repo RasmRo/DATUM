@@ -17,7 +17,6 @@
   $ProgressPreference = 'SilentlyContinue'
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-  $Base = '{BASE}'
   $Dir = Join-Path $env:LOCALAPPDATA 'DATUM'
   Write-Host "Installing DATUM Desktop {VERSION} for $env:USERNAME"
   New-Item -ItemType Directory -Force -Path $Dir | Out-Null
@@ -27,7 +26,7 @@
   if (-not ($Here -and (Test-Path (Join-Path $Here 'datum.mjs')))) {
     $Zip = Join-Path $env:TEMP 'datum-desktop.zip'
     Write-Host 'Downloading DATUM...'
-    Invoke-WebRequest "${Base}datum-desktop.zip" -OutFile $Zip -UseBasicParsing
+    Invoke-WebRequest '{ZIP}' -OutFile $Zip -UseBasicParsing
     $Here = Join-Path $env:TEMP 'datum-desktop'
     if (Test-Path $Here) { Remove-Item $Here -Recurse -Force }
     Expand-Archive $Zip -DestinationPath $Here -Force

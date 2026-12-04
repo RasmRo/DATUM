@@ -4,10 +4,14 @@
  * one-line installers install.ps1 and install.sh, so the web site serves them).
  *
  * Usage:
- *   node scripts/build.mjs [--watch] [--serve] [--base-url URL] [--theme FILE]
+ *   node scripts/build.mjs [--watch] [--serve] [--base-url URL] [--download-url URL] [--theme FILE]
  *
  * --base-url  Where the add-in will be hosted (default https://localhost:3000/).
  *             Also read from the DATUM_BASE_URL environment variable.
+ * --download-url  Where the installers and the install page get datum-desktop.zip
+ *             (default: next to them, <base-url>datum-desktop.zip). DATUM's own
+ *             site points at the GitHub release, which counts downloads.
+ *             Also read from DATUM_DOWNLOAD_URL.
  * --theme     Company default theme baked into the add-in (default themes/default.json).
  * --serve     Serve dist/addin on https://localhost:3000 using Office dev certificates.
  * --watch     Rebuild on changes.
@@ -27,11 +31,13 @@ const { values: opt } = parseArgs({
     watch: { type: 'boolean' },
     serve: { type: 'boolean' },
     'base-url': { type: 'string' },
+    'download-url': { type: 'string' },
     theme: { type: 'string', default: 'themes/default.json' },
   },
 });
 const PORT = 3000;
 const base = (opt['base-url'] ?? process.env.DATUM_BASE_URL ?? `https://localhost:${PORT}/`).replace(/\/?$/, '/');
+const download = opt['download-url'] ?? process.env.DATUM_DOWNLOAD_URL ?? `${base}datum-desktop.zip`;
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const define = { __VERSION__: JSON.stringify(version) };
 const out = 'dist/addin';
@@ -51,7 +57,7 @@ function copyStatic() {
 
 /** Fills in where the add-in is hosted and the version. */
 function render(text) {
-  return text.replaceAll('{BASE}', base).replaceAll('{VERSION}', version);
+  return text.replaceAll('{ZIP}', download).replaceAll('{BASE}', base).replaceAll('{VERSION}', version);
 }
 
 const cli = {
