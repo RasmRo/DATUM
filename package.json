@@ -1,8 +1,13 @@
 {
-  "name": "datum-charts",
+  "name": "@aqentra/datum",
   "version": "0.1.0",
-  "description": "Open-source, agent-friendly think-cell alternative: data-driven PowerPoint charts with Excel connectivity and corporate themes.",
+  "description": "Open-source, agent-friendly charts for PowerPoint: data-driven columns, waterfalls, Mekko and Gantt as native shapes, linked to Excel, with corporate themes and an MCP server.",
   "license": "Apache-2.0",
+  "homepage": "https://datum.aqentra.ai/",
+  "bugs": {
+    "url": "https://github.com/RasmRo/DATUM/issues"
+  },
+  "mcpName": "io.github.RasmRo/datum",
   "type": "module",
   "bin": {
     "datum": "dist/cli.js"

@@ -4,7 +4,7 @@ DATUM charts live inside `.pptx` files. Each chart is described by a JSON spec. 
 
 ## Tools
 
-Use the MCP tools if they're available (server: `datum mcp`). Otherwise run the equivalent CLI command (`npx datum-charts …`, or `npm run datum -- …` inside this repo).
+Use the MCP tools if they're available (server: `datum mcp`). Otherwise run the equivalent CLI command (`npx @aqentra/datum …`, or `npm run datum -- …` inside this repo).
 
 With DATUM Desktop running, the MCP tools work on the presentation **open in PowerPoint** when you leave out `deck`: changes appear on the slide at once, `datum_get_chart` without `id` returns the chart the user selected ("this chart"), and `datum_show_chart` takes the user to a chart. Pass `deck` (a .pptx path) to change a file instead; a file open in PowerPoint without DATUM is refused, as PowerPoint would overwrite the change.
 

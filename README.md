@@ -62,17 +62,17 @@ You can also try the pane without installing anything: open `taskpane.html` from
 ### From the command line (Node.js 20+)
 
 ```bash
-npx datum-charts new deck.pptx --theme themes/default.json
-npx datum-charts import sales.xlsx --type bar --variant stacked --range A1:F4 --link deck.pptx > chart.json
-npx datum-charts set deck.pptx chart.json --title "Revenue by segment"
+npx @aqentra/datum new deck.pptx --theme themes/default.json
+npx @aqentra/datum import sales.xlsx --type bar --variant stacked --range A1:F4 --link deck.pptx > chart.json
+npx @aqentra/datum set deck.pptx chart.json --title "Revenue by segment"
 # later, after the Excel file changed:
-npx datum-charts refresh deck.pptx
+npx @aqentra/datum refresh deck.pptx
 
 # the other way round: hand a chart's data to Excel (linked through a named range)
-npx datum-charts export-data deck.pptx <chart-id> -o data/revenue.xlsx
+npx @aqentra/datum export-data deck.pptx <chart-id> -o data/revenue.xlsx
 ```
 
-Run `npx datum-charts --help` for all commands. Close the deck in PowerPoint before the CLI writes to it.
+Run `npx @aqentra/datum --help` for all commands. Close the deck in PowerPoint before the CLI writes to it.
 
 ### With AI agents
 
@@ -82,10 +82,10 @@ To add it by hand:
 
 ```jsonc
 // VS Code / GitHub Copilot: .vscode/mcp.json
-{ "servers": { "datum": { "type": "stdio", "command": "npx", "args": ["-y", "datum-charts", "mcp"] } } }
+{ "servers": { "datum": { "type": "stdio", "command": "npx", "args": ["-y", "@aqentra/datum", "mcp"] } } }
 
 // Claude Code / Claude Desktop: .mcp.json
-{ "mcpServers": { "datum": { "command": "npx", "args": ["-y", "datum-charts", "mcp"] } } }
+{ "mcpServers": { "datum": { "command": "npx", "args": ["-y", "@aqentra/datum", "mcp"] } } }
 ```
 
 You can also skip MCP: agents can call the CLI, or edit one JSON file (`datum export deck.pptx -o deck.json`, edit, then `datum apply deck.pptx deck.json`). See [AGENTS.md](AGENTS.md).
