@@ -4,10 +4,42 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DATUM · data-driven charts for PowerPoint · Aqentra AI</title>
-    <meta name="description" content="DATUM is a free, open-source add-in for data-driven charts in PowerPoint, linked to Excel. Native shapes, your company's colours, one-line install without admin rights." />
+    <meta name="description" content="Free, open-source add-in for data-driven PowerPoint charts linked to Excel: native shapes, your company's colours, built-in Copilot and Claude integration." />
     <meta name="theme-color" content="#070e1a" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="assets/icon-32.png" />
+    <!-- Search engines and link previews. {BASE} and {VERSION} are filled in by the build. -->
+    <link rel="canonical" href="{BASE}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Aqentra AI" />
+    <meta property="og:url" content="{BASE}" />
+    <meta property="og:title" content="DATUM · data-driven charts for PowerPoint" />
+    <meta property="og:description" content="Free, open-source add-in for data-driven PowerPoint charts linked to Excel: native shapes, your company's colours, built-in Copilot and Claude integration." />
+    <meta property="og:image" content="{BASE}assets/themes.png" />
+    <meta property="og:image:width" content="1600" />
+    <meta property="og:image:height" content="1000" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "DATUM",
+        "url": "{BASE}",
+        "description": "Free, open-source add-in for data-driven PowerPoint charts linked to Excel: native shapes, your company's colours, built-in Copilot and Claude integration.",
+        "applicationCategory": "BusinessApplication",
+        "applicationSubCategory": "PowerPoint and Excel add-in",
+        "operatingSystem": "Windows, macOS, Web",
+        "softwareVersion": "{VERSION}",
+        "image": "{BASE}assets/themes.png",
+        "downloadUrl": "{BASE}datum-desktop.zip",
+        "license": "https://www.apache.org/licenses/LICENSE-2.0",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+        "softwareHelp": { "@type": "CreativeWork", "url": "https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md" },
+        "sameAs": ["https://github.com/RasmRo/DATUM", "https://www.npmjs.com/package/@aqentra/datum"],
+        "publisher": { "@type": "Organization", "name": "Aqentra AI", "url": "https://aqentra.ai/" }
+      }
+    </script>
     <!--
       Styled like aqentra.ai, but self-contained: DATUM Desktop serves this page
       from https://localhost too, so fonts and images come from assets/ and
@@ -150,7 +182,7 @@
           radial-gradient(circle at 80% 85%, rgb(var(--magenta) / 0.4), transparent 60%);
         filter: blur(50px);
       }
-      .visual img { display: block; width: 100%; height: auto; border-radius: 14px; background: #fff; box-shadow: 0 30px 70px rgb(1 4 9 / 0.65), 0 0 0 1px rgb(139 185 255 / 0.3); }
+      .visual img { display: block; width: 100%; height: auto; border-radius: 18px; box-shadow: 0 30px 70px rgb(1 4 9 / 0.65), 0 0 0 1px rgb(139 185 255 / 0.3); }
 
       /* Shown when DATUM Desktop serves this page. */
       .banner { --accent: var(--mint); display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px; margin: 0 0 26px; font-size: 15.5px; color: rgb(220 233 250 / 0.88); }
@@ -288,7 +320,7 @@
           </div>
         </div>
         <figure class="visual">
-          <img src="assets/examples.svg" alt="Stacked column, waterfall, Mekko and Gantt charts made with DATUM" width="872" height="532" />
+          <img src="assets/themes.png" alt="The same DATUM chart in four themes: Boardroom, Neon, Editorial and Playful. Your style, one file." width="1600" height="1000" />
         </figure>
       </div>
 
@@ -356,7 +388,7 @@
         </ol>
       </section>
 
-      <section aria-labelledby="privacy-title">
+      <section id="privacy" aria-labelledby="privacy-title">
         <p class="kicker">Privacy</p>
         <h2 id="privacy-title">Your data stays on your computer</h2>
         <div class="privacy panel">
@@ -379,7 +411,7 @@
         </div>
       </section>
 
-      <section aria-labelledby="help-title">
+      <section id="help" aria-labelledby="help-title">
         <p class="kicker">Help</p>
         <h2 id="help-title">Questions, bugs and ideas</h2>
         <div class="help panel">
