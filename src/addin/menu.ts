@@ -1,6 +1,6 @@
 /**
  * Element menus: click (or right-click) any part of the chart preview and
- * change it right there, as with think-cell's context menus: a bar's colour
+ * change it right there, as with a context menu: a bar's colour
  * and value, the number format of the labels, the legend's position, axis
  * titles, an annotation's range. The renderer marks every element with its
  * role (svg.ts), so the menu knows what was clicked.
@@ -199,7 +199,7 @@ function lookSection(spec: ChartSpec, theme: Theme, target: Target, kind: 'line'
         delete s.style!.elements![key];
       }),
     );
-  // Delete the element (one, or all of its kind): think-cell's select and Delete.
+  // Delete the element (one, or all of its kind), as select and Delete would.
   const hide = button(
     one ? 'Hide this one' : scopeOf === 'series' ? 'Hide for this series' : 'Hide',
     () => edit((s) => setHidden(s, key, true), true),

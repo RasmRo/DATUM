@@ -69,7 +69,7 @@ export type Decoration =
   | { type: 'difference'; from: number; to: number }
   | { type: 'valueLine'; value: number; label?: string }
   /**
-   * Step change (think-cell's level difference): an arrow from the level of
+   * Step change: an arrow from the level of
    * one bar or segment to another's, e.g. from segment 0 of the first column
    * to segment 1 of the third. A series left out means the whole column.
    */
@@ -145,7 +145,7 @@ export type LabelContent = 'value' | 'percent' | 'both';
 
 /** Axis options. Everything can be switched on or off independently. */
 export interface Axes {
-  /** Value axis with tick labels. Default false (think-cell style). */
+  /** Value axis with tick labels. Default false (labels on the data instead). */
   value?: boolean;
   /** Horizontal gridlines at the ticks. Defaults to `value`. */
   gridlines?: boolean;

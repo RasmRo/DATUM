@@ -3,8 +3,8 @@
  *
  * Office reports a document's location as a local path or, for files in
  * OneDrive and SharePoint, as a web URL. Synced cloud files also exist in a
- * local folder; this module maps URLs to those folders, like think-cell
- * follows a link to wherever the workbook is.
+ * local folder; this module maps URLs to those folders, so a link
+ * follows the workbook wherever it is.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';

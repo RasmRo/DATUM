@@ -1,6 +1,6 @@
 /**
- * Live Excel links in PowerPoint (with DATUM Desktop), like think-cell's
- * automatic updates and Data Links dialog.
+ * Live Excel links in PowerPoint (with DATUM Desktop): automatic updates
+ * and the list of links.
  *
  * The deck's links are registered with DATUM Desktop, which sends new values
  * whenever the linked cells change in Excel or the workbook is saved. Charts

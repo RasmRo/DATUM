@@ -4,7 +4,7 @@
  *
  * Office add-ins run in separate, sandboxed web views: they can't talk to each
  * other or open files by path. This server is the go-between, doing what
- * think-cell does with in-process add-ins:
+ * an in-process add-in could do:
  *   - Excel sends linked cells as you type; PowerPoint redraws the charts.
  *   - Linked workbooks are found by path and watched, so saving a workbook
  *     updates PowerPoint even when DATUM isn't open in Excel. No file picker.

@@ -174,7 +174,7 @@ In 100% charts the step is in percentage points. In the add-in: Format › Annot
 
 ## Data tables
 
-Excel ranges, CSV and pasted data use the think-cell datasheet layout:
+Excel ranges, CSV and pasted data use the datasheet layout:
 
 ```
           2023   2024   2025      <- categories

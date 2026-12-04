@@ -443,7 +443,7 @@ export function atOf(centers: number[], x: number): number {
 }
 
 /**
- * Draws a step arrow (think-cell's level difference): a thin line out from
+ * Draws a step arrow (the change between two levels): a thin line out from
  * each level to the arrow, the arrow from one level to the other and the
  * difference on it.
  *

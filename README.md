@@ -5,7 +5,7 @@
 <p align="center"><img src="docs/images/examples.svg" alt="DATUM chart examples" width="820"></p>
 
 - **No code needed:** a DATUM tab in PowerPoint and Excel, numbers pasted from Excel, and a click on any part of a chart to change it. See the [user guide](docs/user-guide.md).
-- **Excel ↔ PowerPoint, live:** charts follow their own block of Excel cells as you type, or the saved workbook when Excel is closed, so one sheet can feed many charts (named ranges survive inserted rows). **Copy chart** in Excel and <kbd>Ctrl</kbd>+<kbd>V</kbd> in PowerPoint, **Edit in Excel** from PowerPoint, and per-chart automatic or on-request updates, like think-cell's data links. Linked cells get a frame that shows the title, category, series and value cells; drag it to change the cells, delete it to unlink.
+- **Excel ↔ PowerPoint, live:** charts follow their own block of Excel cells as you type, or the saved workbook when Excel is closed, so one sheet can feed many charts (named ranges survive inserted rows). **Copy chart** in Excel and <kbd>Ctrl</kbd>+<kbd>V</kbd> in PowerPoint, **Edit in Excel** from PowerPoint, and per-chart automatic or on-request updates. Linked cells get a frame that shows the title, category, series and value cells; drag it to change the cells, delete it to unlink.
 - **Updates in place:** only the shapes that change are touched, keeping the chart's size, position and stacking order; the rest of the slide is untouched.
 - **Everything you format daily:** titles, subtitles and source notes; number formats (k/m/bn, decimals, prefix/suffix, negatives in parentheses); each axis part on or off with fixed min/max, log scales, axis breaks and a secondary axis; legends anywhere, in rows or columns, or series named beside them; per-bar colours; single totals and labels deleted; CAGR, difference and step arrows and target lines; your own default design per chart type.
 - **Native output:** charts are grouped PowerPoint shapes, so they look right everywhere, even without DATUM installed.
@@ -32,7 +32,7 @@ theme.json  ──► theme      (JSON) ──┘        ▲
 
 Each chart is a group of shapes on the slide. Its spec is stored in a PowerPoint tag on that group, so it survives copy, move and resize. The same TypeScript engine renders charts in the add-in, the CLI and the MCP server.
 
-Office add-ins run in separate, sandboxed web views: they can't talk to each other or open files by path. think-cell avoids this by being a native add-in inside both apps. DATUM keeps the web add-in (so it also runs on Mac and the web) and adds **DATUM Desktop**, a small local helper installed per user, like think-cell's installer. It serves the pane over `https://localhost`, passes linked cells from Excel to PowerPoint as you type, and watches linked workbooks on disk (including OneDrive and SharePoint folders synced to the computer).
+Office add-ins run in separate, sandboxed web views: they can't talk to each other or open files by path. DATUM keeps the web add-in (so it also runs on Mac and the web) and adds **DATUM Desktop**, a small local helper installed per user (no admin rights). It serves the pane over `https://localhost`, passes linked cells from Excel to PowerPoint as you type, and watches linked workbooks on disk (including OneDrive and SharePoint folders synced to the computer).
 
 ## Quick start
 
@@ -172,4 +172,4 @@ Early (0.x) release. Known limitations:
 
 ## License
 
-[Apache 2.0](LICENSE). DATUM is an independent project, not affiliated with think-cell or Microsoft.
+[Apache 2.0](LICENSE). DATUM is an independent project, not affiliated with Microsoft.

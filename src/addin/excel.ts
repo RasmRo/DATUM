@@ -10,7 +10,7 @@
  *   PowerPoint shapes, so Ctrl+V in PowerPoint pastes it ("Send to
  *   PowerPoint" instead places it where the user clicks next). This pane
  *   sends the linked cells whenever they change, so charts in PowerPoint
- *   update as you type (think-cell style), and writes data PowerPoint puts
+ *   update as you type, and writes data PowerPoint puts
  *   into this workbook ("Edit in Excel", agents changing a chart's data).
  * - Without it: the chart is copied with its link and pasted into DATUM in
  *   PowerPoint; later edits arrive with "Update from Excel" after saving.

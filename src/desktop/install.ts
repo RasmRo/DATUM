@@ -1,5 +1,5 @@
 /**
- * Installs DATUM Desktop for the current user, like think-cell's per-user
+ * Installs DATUM Desktop for the current user, like a per-user
  * installer: no admin rights, nothing outside the user profile.
  *
  * `datum install`:

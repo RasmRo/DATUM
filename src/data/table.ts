@@ -1,6 +1,6 @@
 /**
  * Converts tabular data (CSV, TSV, pasted Excel ranges, worksheets) into
- * chart data, think-cell datasheet style:
+ * chart data, in datasheet layout:
  *
  *     |        | 2023 | 2024 |   <- header row: categories
  *     | Sales  |  10  |  12  |   <- one row per series
@@ -266,7 +266,7 @@ export function cellRoles(table: Table, type: ChartType, transpose = false, keep
  *
  * Returns:
  *   Categories in the header row and one row per series; waterfall totals
- *   are written as `e` (think-cell style, safe to type in Excel). Gantt charts
+ *   are written as `e` (safe to type in Excel). Gantt charts
  *   give `Task | Start | End | Note` rows.
  */
 export function specToTable(spec: ChartSpec): Table {

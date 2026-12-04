@@ -81,7 +81,7 @@ export function canStep(s: ChartSpec): boolean {
 }
 
 /**
- * Adds a step arrow (think-cell's level difference) between two bars,
+ * Adds a step arrow (the change from one level to another) between two bars,
  * segments or points.
  *
  * Args:
