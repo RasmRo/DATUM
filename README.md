@@ -61,7 +61,7 @@ Install DATUM Desktop for your user account (no admin rights):
 | **Windows** (PowerShell) | `irm https://datum.aqentra.ai/install.ps1 \| iex` |
 | **Mac** (Terminal) | `curl -fsSL https://datum.aqentra.ai/install.sh \| bash` |
 
-Or download [`datum-desktop.zip`](https://datum.aqentra.ai/datum-desktop.zip), unzip it and run `install.cmd` (Windows) or `bash install.sh` (Mac). The installer:
+Or download [`datum-desktop.zip`](https://github.com/RasmRo/DATUM/releases/latest/download/datum-desktop.zip), unzip it and run `install.cmd` (Windows) or `bash install.sh` (Mac). The installer:
 
 1. copies DATUM and a private Node.js (checked against nodejs.org's SHA-256 list) to `%LOCALAPPDATA%\DATUM` or `~/Library/Application Support/DATUM`;
 2. creates a certificate for `https://localhost` and asks you to trust it (one confirmation dialog);
@@ -161,7 +161,7 @@ See [docs/themes.md](docs/themes.md).
 Office add-ins are web pages, so Office loads the task pane from an HTTPS URL. DATUM's pane is static files with no backend, and all data stays on the user's machine.
 
 - **DATUM Desktop (default on Windows and Mac):** serves the pane from `https://localhost:32886` on each computer; nothing to host.
-- **GitHub Pages:** the included workflow publishes `dist/addin` (pane, manifest, install page, installers and `datum-desktop.zip`) on every push to `main`. The one-line installers download from there.
+- **GitHub Pages:** the included workflow publishes `dist/addin` (pane, manifest, install page, installers and `datum-desktop.zip`) on every push to `main`. The one-line installers come from there and fetch `datum-desktop.zip` from the latest GitHub release, which counts its downloads; a daily workflow records the numbers in `downloads.csv` on the `stats` branch.
 - **Intranet or SharePoint:** `npm run build -- --base-url https://intranet.example.com/datum/ --theme acme.json`, then copy `dist/addin`. The installers and the zip in it then download from your server and carry your theme.
 - **Local only:** `npm run dev` serves on `https://localhost:3000`. Run `npx office-addin-dev-certs install` once first.
 
