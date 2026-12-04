@@ -1,6 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0F2B46"/>
-  <rect x="14" y="34" width="9" height="16" rx="2" fill="#7FB2E5"/>
-  <rect x="27.5" y="24" width="9" height="26" rx="2" fill="#C9DDF2"/>
-  <rect x="41" y="14" width="9" height="36" rx="2" fill="#FFFFFF"/>
+<defs>
+<linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#16294a"/>
+<stop offset="1" stop-color="#070e1a"/>
+</linearGradient>
+<linearGradient id="cool" x1="0" y1="1" x2="1" y2="0">
+<stop offset="0" stop-color="#63b6ff"/>
+<stop offset="1" stop-color="#8be5d8"/>
+</linearGradient>
+</defs>
+<rect width="64" height="64" rx="15" fill="url(#tile)"/>
+<rect x=".75" y=".75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#8bb9ff" stroke-opacity="0.3" stroke-width="1.5"/>
+<g transform="translate(2 0)">
+<rect x="15" y="14" width="8" height="36" rx="3" fill="url(#cool)"/>
+<path d="M27 25.5A6.5 6.5 0 0 1 27 38.5Z" fill="url(#cool)"/>
+<path d="M27.0 14.0A18 18 0 0 1 42.1 22.2L35.81 26.28A10.5 10.5 0 0 0 27.0 21.5Z" fill="#f64fff"/>
+<path d="M43.04 23.83A18 18 0 0 1 43.04 40.17L36.36 36.77A10.5 10.5 0 0 0 36.36 27.23Z" fill="#fa6f9f"/>
+<path d="M42.1 41.8A18 18 0 0 1 27.0 50.0L27.0 42.5A10.5 10.5 0 0 0 35.81 37.72Z" fill="#ff8f3f"/>
+</g>
 </svg>

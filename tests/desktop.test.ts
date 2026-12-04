@@ -15,6 +15,7 @@ import { createCert, needsRenewal } from '../src/desktop/cert.ts';
 import { localPath, resolveSource } from '../src/desktop/paths.ts';
 import type { DesktopEvent } from '../src/desktop/protocol.ts';
 import { Hub, type KnownDeck } from '../src/desktop/hub.ts';
+import { cloudFonts } from '../src/desktop/fonts.ts';
 import { parseRegistry } from '../src/desktop/region.ts';
 import { startServer } from '../src/desktop/server.ts';
 
@@ -390,6 +391,24 @@ test('server selects shapes inside a chart for the pane', async () => {
     const refused = await call(port, '/api/select', { method: 'POST', body: { ...body, chart: 'gone' } });
     assert.ok(refused.status >= 400);
     assert.match(JSON.parse(refused.body).error, /not on this slide/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('the font list has Office cloud fonts and the installed ones', async () => {
+  // Office keeps each cloud font in a folder of its name.
+  const cache = tmp();
+  for (const f of ['Aptos Display', 'Aptos']) mkdirSync(join(cache, f));
+  writeFileSync(join(cache, 'index.dat'), '');
+  assert.deepEqual(cloudFonts(cache), ['Aptos', 'Aptos Display']);
+  assert.deepEqual(cloudFonts(join(cache, 'missing')), []);
+  const port = 47000 + Math.floor(Math.random() * 2000);
+  const server = await startServer({ port, root: tmp(), tls: createCert(), version: '1', fonts: async () => ({ installed: ['Arial', 'Calibri'], office: ['Aptos'] }) });
+  try {
+    const r = await call(port, '/api/fonts');
+    assert.equal(r.status, 200);
+    assert.deepEqual(JSON.parse(r.body), { installed: ['Arial', 'Calibri'], office: ['Aptos'] });
   } finally {
     await server.close();
   }

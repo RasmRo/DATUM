@@ -39,3 +39,24 @@ export function readOfficeTheme(doc: Document): DeepPartial<Theme> {
   if (name && out.palette) out.name = name;
   return out;
 }
+
+/**
+ * The fonts of an Office theme part, as PowerPoint's font list shows them
+ * under "Theme Fonts".
+ *
+ * Args:
+ *   doc: The theme part.
+ *
+ * Returns:
+ *   The heading (major) and body (minor) Latin fonts; what the part doesn't set is left out.
+ */
+export function readOfficeFonts(doc: Document): { heading?: string; body?: string } {
+  const latin = (name: string) => {
+    const scheme = els(doc, NS.a, name)[0];
+    const face = scheme && children(scheme, NS.a, 'latin')[0]?.getAttribute('typeface');
+    return face && !face.startsWith('+') ? face : undefined;
+  };
+  const heading = latin('majorFont');
+  const body = latin('minorFont');
+  return { ...(heading && { heading }), ...(body && { body }) };
+}

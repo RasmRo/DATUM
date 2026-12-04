@@ -19,6 +19,8 @@ import { atOf, xAt } from '../src/charts/axes.ts';
 import { layout } from '../src/charts/index.ts';
 import { toSvg } from '../src/render/svg.ts';
 import { planShapes } from '../src/pptx/native.ts';
+import { readOfficeFonts } from '../src/pptx/officetheme.ts';
+import { NS, parseXml } from '../src/ooxml/xml.ts';
 import { Deck } from '../src/pptx/deck.ts';
 import { applyDesign, designKey, designOf, polish, restyle } from '../src/core/design.ts';
 import { normalizeSpec, SpecError } from '../src/core/spec.ts';
@@ -398,6 +400,42 @@ test('labels and totals show the value, its share or both', () => {
   assert.throws(() => normalizeSpec({ ...pie, labels: { show: 'all' as never } }), SpecError);
 });
 
+test('line markers take their shape from the series, the chart or the theme', () => {
+  const spec = normalizeSpec({
+    type: 'line',
+    categories: ['a', 'b'],
+    series: [
+      { name: 'A', values: [1, 2], lineStyle: { marker: 'triangle', markerSize: 8 } },
+      { name: 'B', values: [2, 1] },
+      { name: 'C', values: [3, 3], lineStyle: { marker: 'none' } },
+    ],
+    frame: { x: 0, y: 0, w: 400, h: 200 },
+  });
+  /** Each series' marker shapes: the node kind, with the preset of a closed path. */
+  const marks = (s: ChartSpec, theme = DEFAULT_THEME) =>
+    [0, 1, 2].map((j) =>
+      layout(s, theme)
+        .nodes.filter((n) => n.kind !== 'text' && n.ref?.s === j && n.ref.p >= 0)
+        .map((n) => (n.kind === 'path' ? n.preset : n.kind)),
+    );
+  assert.deepEqual(marks(spec), [['triangle', 'triangle'], ['ellipse', 'ellipse'], []]);
+  const big = layout(spec).nodes.find((n) => n.kind === 'path' && n.preset === 'triangle') as Extract<Node, { kind: 'path' }>;
+  assert.ok(Math.max(...big.points.map((p) => p[0])) - Math.min(...big.points.map((p) => p[0])) > 8);
+  // The chart's shape for every line without its own; false hides them.
+  assert.deepEqual(marks({ ...spec, markers: 'square' }), [['triangle', 'triangle'], ['rect', 'rect'], []]);
+  assert.deepEqual(marks({ ...spec, markers: false }), [['triangle', 'triangle'], [], []]);
+  // The theme's default shape, and no markers at size 0.
+  assert.deepEqual(marks(spec, { ...DEFAULT_THEME, chart: { ...DEFAULT_THEME.chart, markerShape: 'diamond' } })[1], ['diamond', 'diamond']);
+  assert.deepEqual(marks(spec, { ...DEFAULT_THEME, chart: { ...DEFAULT_THEME.chart, markerShape: 'none' } })[1], []);
+  assert.deepEqual(marks(spec, { ...DEFAULT_THEME, chart: { ...DEFAULT_THEME.chart, marker: 0 } })[1], []);
+  // On the slide: Office's own triangle, square and diamond shapes.
+  const square = normalizeSpec({ ...spec, markers: 'square', series: [...spec.series!.slice(0, 2), { name: 'C', values: [3, 3], lineStyle: { marker: 'diamond' } }] });
+  const plans = planShapes(layout(square), square.frame!, {}, square)!.filter((p) => p.of?.ref && p.of.ref.p >= 0 && !p.text);
+  assert.deepEqual([0, 1, 2].map((j) => plans.find((p) => p.of!.ref!.s === j)?.geometry), ['Triangle', 'Rectangle', 'Diamond']);
+  assert.throws(() => normalizeSpec({ ...spec, markers: 'star' as never }), SpecError);
+  assert.throws(() => normalizeSpec({ ...spec, series: [{ name: 'A', values: [1, 2], lineStyle: { marker: 'star' as never } }] }), SpecError);
+});
+
 test('line series take their own width and pattern', () => {
   const spec = normalizeSpec({
     type: 'line',
@@ -441,4 +479,12 @@ test("a presentation's own colours and fonts read as a theme", () => {
   assert.deepEqual(office.palette, palette);
   assert.equal(office.font?.family, 'Arial');
   assert.equal(office.font?.color, '#222222');
+  // Its heading and body fonts, for the Theme page's font list.
+  assert.deepEqual(Deck.create({ name: 'Brand', font: { family: 'Arial' } }).officeFonts(), { heading: 'Arial', body: 'Arial' });
+  const a = NS.a;
+  const theme = parseXml(
+    `<a:theme xmlns:a="${a}"><a:themeElements><a:fontScheme name="x"><a:majorFont><a:latin typeface="Aptos Display"/></a:majorFont>` +
+      `<a:minorFont><a:latin typeface="+mn-lt"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>`,
+  );
+  assert.deepEqual(readOfficeFonts(theme), { heading: 'Aptos Display' });
 });

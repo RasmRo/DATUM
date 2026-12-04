@@ -4,7 +4,7 @@
  */
 import { baseline, categoryLabels, categorySpace, cutBars, tickText, decorations, decorationSpace, type Level, scaleFor, secondaryScale, valueRange, valueScale } from './axes.ts';
 import { axes, type Box, type Ctx, fitText, insideLabel, label, labelsShow, legend, pct, pointColor, seriesColors, seriesNames, seriesNamesWidth, shareOf, textWidth, totalText, valueText } from './common.ts';
-import { drawLine } from './line.ts';
+import { drawLine, markerOf } from './line.ts';
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 
@@ -144,7 +144,7 @@ export function layoutBar(ctx: Ctx, area: Box): void {
     s.values.forEach((v, i) => {
       if (typeof v !== 'number') return;
       tops[i] = Math.min(tops[i], ys(v) - (spec.labels?.values ? fs * 1.5 : fs * 0.4));
-      levels[i].set(j, { x: centers[i], y: ys(v), value: v, half: theme.chart.marker / 2 + 1 });
+      levels[i].set(j, { x: centers[i], y: ys(v), value: v, half: (markerOf(spec, theme, j)?.size ?? 0) / 2 + 1 });
     });
   }
 

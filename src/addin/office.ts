@@ -183,6 +183,15 @@ export async function officeTheme(): Promise<DeepPartial<Theme>> {
   });
 }
 
+/** The heading and body fonts of the presentation's design (its Office theme). */
+export async function officeFonts(): Promise<{ heading?: string; body?: string }> {
+  return inPowerPoint(async (ctx) => {
+    const exported = ctx.presentation.getSelectedSlides().getItemAt(0).exportAsBase64();
+    await ctx.sync();
+    return new Deck(fromBase64(exported.value)).officeFonts();
+  });
+}
+
 /** Reads the theme stored in the presentation (empty when none). */
 export async function deckTheme(): Promise<DeepPartial<Theme>> {
   return inPowerPoint(async (ctx) => {

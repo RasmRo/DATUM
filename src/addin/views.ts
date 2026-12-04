@@ -3,11 +3,12 @@
  * Excel, linked charts), the data links list and the theme page.
  */
 import { layout } from '../charts/index.ts';
-import type { ChartSpec, DeepPartial, ElementRole, ElementStyle, Theme } from '../core/types.ts';
+import type { ChartSpec, DeepPartial, ElementRole, ElementStyle, MarkerShape, Theme } from '../core/types.ts';
 import { toSvg } from '../render/svg.ts';
 import { DEFAULT_THEME, mergeTheme } from '../core/theme.ts';
 import type { Desktop } from './desktop.ts';
 import { cellsLabel } from './excel.ts';
+import { markerChoice } from './format.ts';
 import { baseName } from './files.ts';
 import { pasteBox, STATE_TEXT, stateDot } from './link.ts';
 import type { LiveLinks } from './live.ts';
@@ -60,6 +61,8 @@ export interface Pane {
   saveMyTheme(theme: DeepPartial<Theme>): void;
   /** PowerPoint: the presentation's own colours and fonts (its Office theme); null in the browser. */
   officeTheme: (() => Promise<DeepPartial<Theme>>) | null;
+  /** PowerPoint: the heading and body fonts of the presentation's design; null in the browser. */
+  officeFonts: (() => Promise<{ heading?: string; body?: string }>) | null;
   /** Makes an element's look the default: every chart in this presentation, and new presentations. */
   makeDefault(role: ElementRole, style: ElementStyle): Promise<void>;
   /** Saves the open chart's design as the default for new charts of its kind. */
@@ -284,7 +287,7 @@ let draft: DeepPartial<Theme> | null = null;
 /** The presentation's theme the draft started from: a draft of an older one is dropped. */
 let draftBase = '';
 
-/** Fonts to pick from; any font installed on the computer can be typed in. */
+/** Fonts to pick from without DATUM Desktop; any font on the computer can be typed in. */
 const FONTS = ['Aptos', 'Aptos Narrow', 'Calibri', 'Arial', 'Arial Narrow', 'Segoe UI', 'Helvetica', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Georgia', 'Times New Roman', 'Roboto', 'Open Sans', 'Lato', 'Inter', 'Source Sans Pro', 'Plus Jakarta Sans', 'Sora'];
 
 /** Most colours a palette can have. */
@@ -300,6 +303,34 @@ const NAMED_COLOURS: Array<[keyof Theme['colors'], string, string]> = [
   ['muted', 'Muted', 'Subtitle, note, axis numbers and value lines'],
   ['background', 'Background', 'The slide behind the chart: axis breaks and annotation labels'],
 ];
+
+/** The font list of the Theme page, read once per presentation. */
+let fontList: { doc: string; list: Promise<Array<[string, string]>> } | null = null;
+
+/**
+ * Fonts for the Theme page, as PowerPoint lists them: the presentation's
+ * heading and body fonts first, then Office's cloud fonts (Aptos, ...), then
+ * the fonts installed on the computer.
+ *
+ * Returns:
+ *   Font names, each with what it is (empty for installed fonts).
+ */
+function fontChoices(p: Pane): Promise<Array<[string, string]>> {
+  if (fontList?.doc !== p.doc) fontList = { doc: p.doc, list: readFonts(p) };
+  return fontList.list;
+}
+
+async function readFonts(p: Pane): Promise<Array<[string, string]>> {
+  const out = new Map<string, string>();
+  const design: { heading?: string; body?: string } = (await p.officeFonts?.().catch(() => ({}))) ?? {};
+  if (design.heading) out.set(design.heading, design.heading === design.body ? 'Headings and body of this presentation' : 'Headings of this presentation');
+  if (design.body && !out.has(design.body)) out.set(design.body, 'Body of this presentation');
+  const local = await p.desktop?.fonts().catch(() => null);
+  for (const f of local?.office ?? []) if (!out.has(f)) out.set(f, 'Office font');
+  const installed = local?.installed.length ? local.installed : FONTS;
+  for (const f of installed) if (!out.has(f)) out.set(f, '');
+  return [...out];
+}
 
 /**
  * A colour well: a swatch that opens the colour picker.
@@ -426,13 +457,31 @@ export function themeView(p: Pane): HTMLElement {
 
   // Text: font, size and colour.
   const fonts = h('datalist', { id: 'theme-fonts' }, ...FONTS.map((f) => h('option', { value: f })));
+  const known = new Set(FONTS);
+  void fontChoices(p).then((list) => {
+    known.clear();
+    list.forEach(([f]) => known.add(f));
+    fonts.replaceChildren(...list.map(([value, label]) => h('option', { value, ...(label && { label }) })));
+  });
   const family = h('input', { class: 'wide', list: 'theme-fonts', value: t.font.family, 'aria-label': 'Font', placeholder: 'Font' }) as HTMLInputElement;
-  family.addEventListener('change', () => {
+  const setFamily = () => {
     const f = family.value.trim();
-    if (!f) return;
+    if (!f || f === resolved().font.family) return;
     work.font = { ...work.font, family: f };
     refresh();
+  };
+  // The list shows every font while the box is empty: it empties on focus and gets its font back if nothing was picked.
+  family.addEventListener('focus', () => {
+    family.placeholder = family.value;
+    family.value = '';
   });
+  family.addEventListener('blur', () => {
+    if (!family.value.trim()) family.value = family.placeholder;
+    family.placeholder = 'Font';
+  });
+  // A font picked from the list applies at once; a typed one when the box is left.
+  family.addEventListener('input', () => known.has(family.value) && setFamily());
+  family.addEventListener('change', setFamily);
   const size = (v: number): HTMLElement =>
     nudge(v, 0.5, 6, 28, ' pt', (n) => {
       work.font = { ...work.font, size: n };
@@ -475,6 +524,30 @@ export function themeView(p: Pane): HTMLElement {
     return field(label, box);
   };
 
+  // Markers on lines: shape (or none) and size.
+  const markerSize = h('span', {});
+  const sizeNudge = (v: number): HTMLElement =>
+    nudge(v, 1, 2, 16, ' pt', (n) => {
+      work.chart = { ...work.chart, marker: n };
+      markerSize.replaceChildren(sizeNudge(n));
+      refresh();
+    }, 'Marker size');
+  markerSize.append(sizeNudge(t.chart.marker || DEFAULT_THEME.chart.marker));
+  const markersBox = h('span', {});
+  const shapes = (m: MarkerShape): HTMLElement =>
+    markerChoice(m, (next) => {
+      work.chart = { ...work.chart, markerShape: next };
+      // A theme that hid markers by their size (0) gets them back at the usual size.
+      if (next !== 'none' && !(resolved().chart.marker > 0)) work.chart.marker = DEFAULT_THEME.chart.marker;
+      markersBox.replaceChildren(shapes(next));
+      markerSize.hidden = next === 'none';
+      refresh();
+    });
+  const shapeNow: MarkerShape = t.chart.marker > 0 ? (t.chart.markerShape ?? 'circle') : 'none';
+  markersBox.append(shapes(shapeNow));
+  markerSize.hidden = shapeNow === 'none';
+  const markers = markersBox;
+
   const file = h('input', { type: 'file', accept: '.json,application/json', hidden: '' }) as HTMLInputElement;
   file.addEventListener('change', async () => {
     const f = file.files?.[0];
@@ -516,9 +589,9 @@ export function themeView(p: Pane): HTMLElement {
         { class: 'row wrap fields' },
         shape('gap', 'Gap between bars', 5, 0, 90, ' %', 100),
         shape('lineWidth', 'Line width', 0.25, 0.25, 8, ' pt'),
-        shape('marker', 'Markers', 1, 0, 14, ' pt'),
         shape('axisWidth', 'Axis lines', 0.25, 0.25, 4, ' pt'),
       ),
+      field('Markers on lines', h('div', { class: 'row wrap' }, markers, markerSize)),
     ),
     group(
       'Load and save',

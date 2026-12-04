@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { normalizeSpec } from '../src/core/spec.ts';
 import type { ChartSpec } from '../src/core/types.ts';
 import { layout } from '../src/charts/index.ts';
+import { isDark } from '../src/addin/appearance.ts';
 import { dragDecoration, valueAt } from '../src/addin/drag.ts';
 import { addDecoration, axesOf, canTotal, canValueLine, dataWarnings, legendKind, sharesOnly, toggleDecoration, toggleLegend, toggleValueAxis } from '../src/addin/edits.ts';
 import { cellsLabel, splitAddress } from '../src/addin/excel.ts';
@@ -151,4 +152,15 @@ test('shapes selected on the slide open the menu of their group or element', () 
   assert.equal(groupLabel('Series: EU'), 'EU');
   assert.equal(groupLabel('Labels: EU'), 'EU labels');
   assert.equal(groupLabel('Legend'), 'Legend');
+});
+
+test('the pane is dark on dark Office themes', () => {
+  // Office's Black and Dark Grey themes, then White and Colorful.
+  assert.equal(isDark('#262626'), true);
+  assert.equal(isDark('#0A0A0A'), true);
+  assert.equal(isDark('#FFFFFF'), false);
+  assert.equal(isDark('#E6E6E6'), false);
+  assert.equal(isDark('262626'), true);
+  assert.equal(isDark(undefined), false);
+  assert.equal(isDark('dark'), false);
 });

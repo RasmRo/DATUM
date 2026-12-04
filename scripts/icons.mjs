@@ -88,28 +88,6 @@ export function writeRibbonIcons(dir) {
   }
 }
 
-/**
- * Writes the Microsoft 365 app icons for the Copilot package: `app-color.png`
- * (192 px, white columns on DATUM's navy) and `app-outline.png` (32 px,
- * white on transparent), as Teams requires.
- *
- * Args:
- *   dir: Output folder (created if missing).
- */
-export function writeAppIcons(dir) {
-  mkdirSync(dir, { recursive: true });
-  const bars = [R(3.5, 8.5, 2.5, 4), R(3.5, 6.5, 2.5, 2, 0.6), R(6.75, 6.5, 2.5, 6), R(6.75, 4, 2.5, 2.5, 0.6), R(10, 4.5, 2.5, 8), R(10, 3, 2.5, 1.5, 0.6)];
-  const navy = raster([R(0, 0, 16, 16)], 192, [15, 43, 70]);
-  const white = raster(bars, 192, [255, 255, 255]);
-  // White columns over the navy square.
-  for (let i = 0; i < navy.length; i += 4) {
-    const a = white[i + 3] / 255;
-    for (let c = 0; c < 3; c++) navy[i + c] = Math.round(navy[i + c] * (1 - a) + 255 * a);
-  }
-  writeFileSync(join(dir, 'app-color.png'), png(192, navy));
-  writeFileSync(join(dir, 'app-outline.png'), png(32, raster(bars, 32, [255, 255, 255])));
-}
-
 /** Rasterises shapes to RGBA pixels of one colour with coverage as alpha. */
 function raster(shapes, size, ink = INK) {
   const N = 4;

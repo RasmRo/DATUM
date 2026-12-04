@@ -13,7 +13,7 @@ import type { ChartSpec, DeepPartial, Frame, Theme } from '../core/types.ts';
 import { blankDeck, slideXml } from './blank.ts';
 import { groupXml } from './drawingml.ts';
 import { chartName } from './native.ts';
-import { readOfficeTheme } from './officetheme.ts';
+import { readOfficeFonts, readOfficeTheme } from './officetheme.ts';
 import { Package, REL } from '../ooxml/package.ts';
 import { children, els, fragment, NS, parseXml } from '../ooxml/xml.ts';
 
@@ -76,8 +76,19 @@ export class Deck {
    * when the deck has none.
    */
   officeTheme(): DeepPartial<Theme> {
+    const part = this.officeThemePart();
+    return part ? readOfficeTheme(this.pkg.xml(part)) : {};
+  }
+
+  /** The heading and body fonts of the presentation's design (its Office theme). */
+  officeFonts(): { heading?: string; body?: string } {
+    const part = this.officeThemePart();
+    return part ? readOfficeFonts(this.pkg.xml(part)) : {};
+  }
+
+  private officeThemePart(): string | undefined {
     const part = this.pkg.rels(this.firstMaster()).find((r) => r.type.endsWith('/theme'))?.target;
-    return part && this.pkg.has(part) ? readOfficeTheme(this.pkg.xml(part)) : {};
+    return part && this.pkg.has(part) ? part : undefined;
   }
 
   /** Serialises the deck to .pptx bytes. */

@@ -25,7 +25,8 @@ export const SPEC_SUMMARY =
   'A chart spec is JSON. type: bar | waterfall | line | area | mekko | pie | gantt. variant: clustered | stacked | percent (bar, area), pie | doughnut. ' +
   'orientation: vertical | horizontal (bars). title, subtitle (the unit), note (the source). ' +
   'categories: ["2023", "2024"]. series: [{name, values: one number per category (null for a gap), color, pointColors, type: "line" (a line over columns), ' +
-  'axis: "secondary"}]. Waterfall: one series, the first value is the start, later values are changes, "=" draws a total. ' +
+  'axis: "secondary", lineStyle: {width, dash: solid | dash | dot, marker: circle | square | diamond | triangle | none, markerSize}}]. ' +
+  'markers: false | circle | square | diamond | triangle (line charts, every line). Waterfall: one series, the first value is the start, later values are changes, "=" draws a total. ' +
   'gantt: tasks: [{name, start: "2026-03-02", end, note}] (no end: a milestone). ' +
   'labels: {values, totals, decimals, prefix, suffix, scale: thousands | millions | billions, negative: parentheses, ' +
   'show: value | percent | both (what value labels show; % is the share of the column, or of the series total with one series), totalsShow: value | percent | both}. ' +

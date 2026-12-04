@@ -16,7 +16,7 @@ A DATUM theme is a JSON file that only needs the keys you want to change. Everyt
     "muted": "#6B7680",
     "background": "#FFFFFF"
   },
-  "chart": { "gap": 0.4, "seriesGap": 0.04, "mekkoGap": 2, "lineWidth": 2, "marker": 5, "axisWidth": 0.75, "barRadius": 2 },
+  "chart": { "gap": 0.4, "seriesGap": 0.04, "mekkoGap": 2, "lineWidth": 2, "marker": 5, "markerShape": "circle", "axisWidth": 0.75, "barRadius": 2 },
   "number": { "decimals": 0, "thousands": ",", "decimal": "." },
   "locale": "en-US"
 }
@@ -29,6 +29,7 @@ A DATUM theme is a JSON file that only needs the keys you want to change. Everyt
 | `colors`       | Semantic colours: waterfall `positive`/`negative`/`total`, axis, gridlines, muted text, background |
 | `chart.gap`    | Gap between columns as a share of the category width |
 | `chart.seriesGap` | Clustered columns: gap between the columns of one category, as a share of a column's width (default 0.04) |
+| `chart.markerShape` | Markers on lines: `circle` (default), `square`, `diamond`, `triangle` or `none` |
 | `chart.*`      | Line width, marker size, Mekko gap, axis width, Gantt bar corner radius (pt) |
 | `number`       | Default decimals and separators (e.g. `"."` and `","` for German style) |
 | `locale`       | Language and region for month names and dates in Gantt charts, e.g. `de-DE` |

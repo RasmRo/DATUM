@@ -7,7 +7,7 @@ import { SCALES as DIVISORS } from '../core/format.ts';
 import { editableNumber } from '../core/locale.ts';
 import { normalizeSpec } from '../core/spec.ts';
 import { resolveColor } from '../core/theme.ts';
-import type { Axes, ChartSpec, Decoration, ElementRole, ElementStyle, LabelContent, Labels, PointRef, Series, Theme, Variant } from '../core/types.ts';
+import type { Axes, ChartSpec, Decoration, ElementRole, ElementStyle, LabelContent, Labels, MarkerShape, PointRef, Series, Theme, Variant } from '../core/types.ts';
 import { usesSecondary } from '../core/spec.ts';
 import { parseNumber } from '../data/table.ts';
 import { labelsShow } from '../charts/common.ts';
@@ -183,11 +183,24 @@ export function formatControls(spec: ChartSpec, theme: Theme, change: Change, sa
 
   // Chart: line markers, text size, bar width (the type is picked above the preview).
   const chart: HTMLElement[] = [];
-  if (s.type === 'line' || s.series?.some((x) => x.type === 'line')) chart.push(field('Points', toggle('Markers', s.markers !== false, (v) => set(() => (s.markers = v)))));
+  const chartStyle = (patch: Partial<Theme['chart']>) => set(() => (s.style = { ...s.style, chart: { ...s.style?.chart, ...patch } }));
+  if (s.type === 'line' || s.series?.some((x) => x.type === 'line')) {
+    const fallback = s.style?.chart?.markerShape ?? theme.chart.markerShape ?? 'circle';
+    const shape: MarkerShape = s.markers === false ? 'none' : typeof s.markers === 'string' ? s.markers : fallback;
+    const markerSize = s.style?.chart?.marker ?? theme.chart.marker;
+    const pick = (m: MarkerShape) =>
+      set(() => {
+        // The theme's shape isn't stored, so the chart follows a theme change.
+        if (m === fallback) delete s.markers;
+        else s.markers = m === 'none' ? false : m;
+      });
+    const controls: HTMLElement[] = [markerChoice(shape, pick)];
+    if (shape !== 'none') controls.push(nudge(markerSize, 1, 2, 16, ' pt', (v) => chartStyle({ marker: v }), 'Marker size'));
+    chart.push(field('Markers', h('div', { class: 'row wrap' }, ...controls)));
+  }
   const size = s.style?.font?.size ?? theme.font.size;
   const sizes = [...new Set([7, 8, 9, 10, 11, 12, 14, 16, 18, size])].sort((x, y) => x - y).map((n) => [String(n), `${n} pt`] as [string, string]);
   chart.push(field('Text size', select(sizes, String(size), (v) => set(() => (s.style = { ...s.style, font: { ...s.style?.font, size: Number(v) } })), 'Text size')));
-  const chartStyle = (patch: Partial<Theme['chart']>) => set(() => (s.style = { ...s.style, chart: { ...s.style?.chart, ...patch } }));
   if (s.type === 'bar' || s.type === 'waterfall') {
     const gap = s.style?.chart?.gap ?? theme.chart.gap;
     const across = s.orientation === 'horizontal' ? 'bars' : 'columns';
@@ -439,15 +452,62 @@ function colourControls(s: ChartSpec, theme: Theme, set: (fn: () => void) => voi
 export function seriesLineStyle(s: ChartSpec, se: Series, theme: Theme, apply: (p: NonNullable<Series['lineStyle']>) => void): HTMLElement {
   const ls = se.lineStyle ?? {};
   const width = ls.width ?? s.style?.chart?.lineWidth ?? theme.chart.lineWidth;
-  return lineStyleControls(width, ls.dash ?? 'solid', (w) => apply({ width: w }), (d) => apply({ dash: d }));
+  // The series' own markers, or the chart's.
+  const markers = select<MarkerShape | ''>(
+    [['', 'Chart markers'], ...MARKER_CHOICES.map(([m, glyph]) => [m, m === 'none' ? 'No markers' : `${glyph} ${MARKER_NAMES[m]}`] as [MarkerShape, string])],
+    ls.marker ?? '',
+    (m) => apply({ marker: m || undefined }),
+    'Markers of this line',
+  );
+  markers.classList.add('marker-pick');
+  return h('div', { class: 'row wrap' }, lineStyleControls(width, ls.dash ?? 'solid', (w) => apply({ width: w }), (d) => apply({ dash: d })), markers);
 }
 
-/** Changes a series' line style; solid is the default and isn't stored. */
+/** Changes a series' line style; solid and the chart's markers are the defaults and aren't stored. */
 export function patchLineStyle(se: Series, p: NonNullable<Series['lineStyle']>): void {
-  const next = { ...se.lineStyle, ...p };
+  const next: NonNullable<Series['lineStyle']> = { ...se.lineStyle, ...p };
   if (next.dash === 'solid') delete next.dash;
+  for (const k of Object.keys(next) as Array<keyof typeof next>) if (next[k] === undefined) delete next[k];
   se.lineStyle = Object.keys(next).length ? next : undefined;
 }
+
+/** Marker shapes as the pane shows them. */
+export const MARKER_CHOICES: Array<[MarkerShape, string]> = [
+  ['none', 'None'],
+  ['circle', '●'],
+  ['square', '■'],
+  ['diamond', '◆'],
+  ['triangle', '▲'],
+];
+
+const MARKER_NAMES: Record<MarkerShape, string> = { none: 'None', circle: 'Circle', square: 'Square', diamond: 'Diamond', triangle: 'Triangle' };
+
+/**
+ * Marker shape buttons: none, circle, square, diamond, triangle.
+ *
+ * Args:
+ *   value: The shape now.
+ *   onPick: Receives the shape picked.
+ */
+export function markerChoice(value: MarkerShape, onPick: (m: MarkerShape) => void): HTMLElement {
+  const el = segmented(MARKER_CHOICES, value, onPick);
+  el.querySelectorAll('button').forEach((b, i) => {
+    const shape = MARKER_CHOICES[i][0];
+    b.title = MARKER_NAMES[shape];
+    b.setAttribute('aria-label', MARKER_NAMES[shape]);
+    // The shapes drawn, as the text glyphs differ in size from font to font.
+    if (MARKER_ICONS[shape]) b.innerHTML = `<svg class="marker-icon" viewBox="0 0 12 12" aria-hidden="true">${MARKER_ICONS[shape]}</svg>`;
+  });
+  return el;
+}
+
+const MARKER_ICONS: Record<MarkerShape, string> = {
+  none: '',
+  circle: '<circle cx="6" cy="6" r="4.2"/>',
+  square: '<rect x="2.2" y="2.2" width="7.6" height="7.6"/>',
+  diamond: '<path d="M6 1 11 6 6 11 1 6Z"/>',
+  triangle: '<path d="M6 1.6 11 10.4H1Z"/>',
+};
 
 /** Line width (−/+) and pattern (solid, dashed, dotted). */
 export function lineStyleControls(width: number, dash: NonNullable<ElementStyle['dash']>, onWidth: (w: number) => void, onDash: (d: NonNullable<ElementStyle['dash']>) => void): HTMLElement {

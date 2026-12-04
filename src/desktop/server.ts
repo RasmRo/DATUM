@@ -28,6 +28,7 @@ import { hasKey } from './agent.ts';
 import { copyChart } from './clipboard.ts';
 import { copilotPackage } from './copilot.ts';
 import type { CertPair } from './cert.ts';
+import { type Fonts, fonts } from './fonts.ts';
 import { AgentError, Hub, safeLocal } from './hub.ts';
 import { DESKTOP_ID, renderManifest } from './manifest.ts';
 import { appDir, resolveSource } from './paths.ts';
@@ -56,6 +57,8 @@ export interface ServerOptions {
   copy?: (spec: ChartSpec, theme: DeepPartial<Theme>) => Promise<void>;
   /** Selects shapes inside a chart in PowerPoint (a whole series at once); replaceable for tests. */
   select?: (req: SelectRequest) => Promise<void>;
+  /** Lists the computer's fonts (tests). */
+  fonts?: () => Promise<Fonts>;
   /** Key for AI agents (agent.json); without one, agents are turned away. */
   agentKey?: string;
   log?: (line: string) => void;
@@ -82,6 +85,8 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml',
   '.map': 'application/json',
 };
@@ -136,6 +141,8 @@ export async function startServer(opts: ServerOptions): Promise<Running> {
     }
     if (route === 'GET /api/events') return events(req, res, url);
     if (route === 'GET /api/connections') return json(res, 200, { connections: hub.connections(url.searchParams.get('book') ?? '') });
+    // The fonts for the theme's font list: Windows' and Office's cloud fonts.
+    if (route === 'GET /api/fonts') return json(res, 200, await (opts.fonts ?? fonts)().catch(() => ({ installed: [], office: [] })));
     if (req.method !== 'POST') throw new HttpError(404, 'Not found');
     const b = await readBody(req);
     switch (url.pathname) {

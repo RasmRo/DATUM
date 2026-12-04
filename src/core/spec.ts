@@ -4,7 +4,7 @@
  * Errors are collected and reported together with JSON-path style locations so
  * that agents (and people) can fix every problem in one pass.
  */
-import type { Axes, ChartSpec, ChartType, LegendPosition } from './types.ts';
+import type { Axes, ChartSpec, ChartType, LegendPosition, MarkerShape } from './types.ts';
 
 export const CHART_TYPES: ChartType[] = ['bar', 'waterfall', 'line', 'area', 'mekko', 'pie', 'gantt'];
 
@@ -86,6 +86,8 @@ export function normalizeSpec(input: unknown): ChartSpec {
       if (ls !== undefined && (typeof ls !== 'object' || (ls.width !== undefined && !(typeof ls.width === 'number' && ls.width > 0)) || (ls.dash !== undefined && !['solid', 'dash', 'dot'].includes(ls.dash)))) {
         issues.push(`series[${i}].lineStyle needs a width above 0 and dash solid, dash or dot`);
       }
+      if (ls?.marker !== undefined && !MARKER_SHAPES.includes(ls.marker)) issues.push(`series[${i}].lineStyle.marker must be ${MARKER_SHAPES.join(', ')}`);
+      if (ls?.markerSize !== undefined && !(typeof ls.markerSize === 'number' && ls.markerSize > 0)) issues.push(`series[${i}].lineStyle.markerSize must be above 0`);
     });
     if (spec.widths && spec.widths.length !== n) issues.push(`widths has ${spec.widths.length} values, expected ${n}`);
     if (spec.type === 'mekko' && spec.variant === 'stacked' && !spec.widths) issues.push('stacked mekko requires widths');
@@ -115,6 +117,7 @@ export function normalizeSpec(input: unknown): ChartSpec {
     issues.push('axis.break needs numbers from < to');
   }
   if (spec.legend !== undefined && !LEGENDS.includes(spec.legend)) issues.push(`legend must be one of ${LEGENDS.join(', ')}`);
+  if (spec.markers !== undefined && typeof spec.markers !== 'boolean' && !MARKER_SHAPES.includes(spec.markers)) issues.push(`markers must be true, false or one of ${MARKER_SHAPES.join(', ')}`);
   if (spec.legendColumns !== undefined && !(Number.isInteger(spec.legendColumns) && spec.legendColumns >= 1)) issues.push('legendColumns must be a whole number from 1');
   const at = spec.legendAt;
   if (at !== undefined && !(typeof at?.x === 'number' && typeof at?.y === 'number')) issues.push('legendAt needs x and y (0..1)');
@@ -133,6 +136,9 @@ export function normalizeSpec(input: unknown): ChartSpec {
 
 /** Legend positions. */
 export const LEGENDS: LegendPosition[] = ['top', 'bottom', 'right', 'none', 'series', 'free'];
+
+/** Marker shapes for line charts. */
+export const MARKER_SHAPES: MarkerShape[] = ['circle', 'square', 'diamond', 'triangle', 'none'];
 
 /**
  * Whether series can be named right beside them instead of in a legend:

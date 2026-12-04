@@ -17,6 +17,7 @@ import { sameBook } from '../data/links.ts';
 import type { DesktopEvent } from '../desktop/protocol.ts';
 import { Deck } from '../pptx/deck.ts';
 import { type AgentEnv, runAgent } from './agent.ts';
+import { initAppearance } from './appearance.ts';
 import { answerCopilot } from './copilot.ts';
 import { connectDesktop } from './desktop.ts';
 import { planFor as shapesOf } from './draw.ts';
@@ -31,6 +32,7 @@ import {
   deckTheme,
   deleteShape,
   drawsInPlace,
+  officeFonts,
   officeTheme,
   officeReady,
   onSelectionChange,
@@ -98,6 +100,7 @@ const pane: Pane = {
   updateAll,
   applyTheme,
   officeTheme: null,
+  officeFonts: null,
   saveMyTheme,
   makeDefault,
   saveDesign,
@@ -118,12 +121,13 @@ const mutable = pane as { -readonly [K in keyof Pane]: Pane[K] };
 /** Boots the pane once Office (or the plain browser) is ready. */
 async function init(): Promise<void> {
   if (typeof Office !== 'undefined') await Office.onReady();
+  initAppearance(document.getElementById('appearance-btn'));
   state.company = await fetch('theme.json')
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({}));
   if (excelReady()) {
     $('theme-btn').hidden = true;
-    document.documentElement.style.setProperty('--accent', resolveColor(mergeTheme(DEFAULT_THEME, state.company), 'accent1'));
+    document.documentElement.style.setProperty('--theme-accent', resolveColor(mergeTheme(DEFAULT_THEME, state.company), 'accent1'));
     // Previews write numbers the way Excel does here (unless the company theme says otherwise).
     const company = state.company.number?.decimal ? state.company : { ...state.company, number: { ...state.company.number, ...(await excelNumbers()) } };
     await excelPane($('main'), company, status);
@@ -149,6 +153,7 @@ async function init(): Promise<void> {
     answerCopilot(agentEnv);
     mutable.doc = Office.context.document.url ?? '';
     mutable.officeTheme = officeTheme;
+    mutable.officeFonts = officeFonts;
     mutable.desktop = await connectDesktop('powerpoint', pane.doc);
     // A new presentation writes numbers and dates like this computer (Windows'
     // region, else Office's language), unless the company theme sets them.
@@ -366,7 +371,7 @@ function edit(spec: ChartSpec | null, isNew = false): void {
 function show(view: View): void {
   state.view = view;
   state.linkView = null;
-  document.documentElement.style.setProperty('--accent', resolveColor(fullTheme(), 'accent1'));
+  document.documentElement.style.setProperty('--theme-accent', resolveColor(fullTheme(), 'accent1'));
   const main = $('main');
   if (view === 'theme') main.replaceChildren(themeView(pane));
   else if (view === 'links') main.replaceChildren(linksView(pane));

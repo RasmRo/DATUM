@@ -40,9 +40,16 @@ export interface Series {
    * series on its own axis at the right, e.g. a margin in % over revenue.
    */
   axis?: 'primary' | 'secondary';
-  /** Line series (line charts, lines over columns): width in points and pattern. Default: the theme's line width, solid. */
-  lineStyle?: { width?: number; dash?: 'solid' | 'dash' | 'dot' };
+  /**
+   * Line series (line charts, lines over columns): width in points, pattern,
+   * marker shape and marker size in points. Default: the theme's line width,
+   * solid, the chart's (or theme's) markers.
+   */
+  lineStyle?: { width?: number; dash?: 'solid' | 'dash' | 'dot'; marker?: MarkerShape; markerSize?: number };
 }
+
+/** The shape of the markers on a line's data points; `none` draws none. */
+export type MarkerShape = 'circle' | 'square' | 'diamond' | 'triangle' | 'none';
 
 /** A Gantt task or milestone. */
 export interface Task {
@@ -199,8 +206,12 @@ export interface ChartSpec {
   legendColumns?: number;
   /** Axis options; `true` is short for `{ value: true }`. */
   axis?: boolean | Axes;
-  /** Line charts: dots on data points. Default true. */
-  markers?: boolean;
+  /**
+   * Line charts: markers on the data points. `true` (default) uses the
+   * theme's marker shape, `false` hides them, a shape uses it for every line
+   * (a series' `lineStyle.marker` still wins).
+   */
+  markers?: boolean | MarkerShape;
   /**
    * Pies and doughnuts: text in the middle, e.g. `Revenue 2025`. With
    * `labels.totals` the total stands above it.
@@ -226,7 +237,7 @@ export interface ChartDesign {
   legendAt?: { x: number; y: number };
   legendColumns?: number;
   axis?: Pick<Axes, 'value' | 'gridlines' | 'categories' | 'line'>;
-  markers?: boolean;
+  markers?: boolean | MarkerShape;
   /** Series colours in order (`null` keeps the palette colour). */
   colors?: Array<string | null>;
   style?: DeepPartial<Theme>;
@@ -257,8 +268,10 @@ export interface Theme {
     mekkoGap: number;
     /** Line width for line charts in points. */
     lineWidth: number;
-    /** Marker diameter for line charts in points; 0 hides markers. */
+    /** Marker size for line charts in points; 0 hides markers. */
     marker: number;
+    /** Marker shape for line charts (default `circle`); `none` hides markers. */
+    markerShape?: MarkerShape;
     /** Axis and connector line width in points. */
     axisWidth: number;
     /** Corner radius of Gantt bars in points. */
@@ -384,7 +397,7 @@ export type Node = NodeMeta &
       /** Dashed (`true`) or dotted outline. */
       dash?: boolean | 'dot';
       /** The same shape as a PowerPoint preset, for renderers that can't draw free-form paths. */
-      preset?: 'diamond';
+      preset?: 'diamond' | 'triangle';
       /** The same shape as a pie slice or doughnut segment (PowerPoint's adjustable presets). */
       wedge?: Wedge;
     }

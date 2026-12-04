@@ -10,8 +10,9 @@
       * { box-sizing: border-box; }
       body { margin: 0; font: 15px/1.6 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; color: var(--text); }
       main { max-width: 760px; margin: 0 auto; padding: 48px 24px 64px; }
-      .brand { font-weight: 650; letter-spacing: 0.14em; font-size: 13px; display: flex; align-items: center; gap: 10px; }
-      .mark { width: 14px; height: 14px; border-radius: 4px; background: var(--accent); }
+      @font-face { font-family: 'Sora'; font-weight: 700; font-display: swap; src: url('assets/fonts/sora-700.woff2') format('woff2'); }
+      .brand { font: 700 18px/1 'Sora', 'Segoe UI', sans-serif; letter-spacing: 0.04em; display: flex; align-items: center; gap: 10px; }
+      .mark { width: 30px; height: 30px; display: block; }
       h1 { font-size: 30px; line-height: 1.25; margin: 28px 0 8px; }
       h2 { font-size: 18px; margin: 40px 0 12px; }
       p.lead { color: var(--muted); font-size: 17px; margin: 0 0 28px; }
@@ -42,7 +43,7 @@
   </head>
   <body>
     <main>
-      <div class="brand"><span class="mark"></span>DATUM</div>
+      <div class="brand"><img class="mark" src="assets/logo.svg" alt="" />DATUM</div>
       <h1>Data-driven charts for PowerPoint, linked to Excel.</h1>
       <p class="lead">
         Stacked and clustered columns, bars, waterfalls, lines, areas, pies, Mekko and Gantt, drawn as native PowerPoint shapes in your company's

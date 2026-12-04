@@ -13,7 +13,7 @@ A chart spec is a JSON object. Only `type` and the data fields are required; eve
 | `subtitle`    | string                   | none               | Line under the title, usually the unit (`EUR m`) |
 | `note`        | string                   | none               | Small text under the chart (`Source: ...`) |
 | `categories`  | string[]                 | required\*         | X-axis labels; long labels wrap onto two lines |
-| `series`      | `{name, values, color?, pointColors?, type?, axis?, lineStyle?}[]` | required\* | One entry per row of the datasheet; `type: "line"` for combination charts; `axis: "secondary"` measures the series on a second axis at the right; `lineStyle: {width, dash}` for line series (`dash`: `solid`, `dash`, `dot`), e.g. a dashed forecast |
+| `series`      | `{name, values, color?, pointColors?, type?, axis?, lineStyle?}[]` | required\* | One entry per row of the datasheet; `type: "line"` for combination charts; `axis: "secondary"` measures the series on a second axis at the right; `lineStyle: {width, dash, marker, markerSize}` for line series (`dash`: `solid`, `dash`, `dot`; `marker`: `circle`, `square`, `diamond`, `triangle`, `none`), e.g. a dashed forecast without markers |
 | `labels`      | object                   | see below          | Value labels and number format |
 | `legend`      | `top` \| `bottom` \| `right` \| `none` \| `series` \| `free` | `bottom` for 2+ series, `right` for pies, `series` for Mekkos | `series` names each series beside it instead of a legend (lines and areas at their ends, stacked columns and Mekkos at the last column, pie slices next to each slice). `none` shows no legend and no names. `free` puts the legend at `legendAt` |
 | `legendAt`    | `{x, y}`, 0..1           | `{x: 0.7, y: 0.05}` | With `legend: "free"`: the legend's top-left corner as a fraction of the chart. Dragging the legend in the add-in's preview or on the slide sets it |
@@ -21,7 +21,7 @@ A chart spec is a JSON object. Only `type` and the data fields are required; eve
 | `legendColumns` | integer ≥ 1            | one row            | Legend entries per row: `1` lists them one below the other, `2` makes two columns |
 | `axis`        | boolean or object        | `false`            | Axis parts on/off and fixed min/max, see below |
 | `orientation` | `vertical` \| `horizontal` | `vertical`      | Bar charts: columns or horizontal bars |
-| `markers`     | boolean                  | `true`             | Line charts: dots on the data points |
+| `markers`     | boolean or shape         | `true`             | Line charts: markers on the data points. `true` uses the theme's shape (`chart.markerShape`), `false` hides them, `circle`, `square`, `diamond` or `triangle` sets the shape of every line (a series' `lineStyle.marker` wins) |
 | `decorations` | array                    | `[]`               | CAGR, difference arrows, step changes, value lines |
 | `data`        | `{source, sheet?, range?, name?, transpose?, auto?, updated?}` | none | Link to an Excel/CSV file. `source` is relative to the deck, an absolute path, or a OneDrive/SharePoint URL (DATUM Desktop maps it to the synced copy). `name` is a named range (preferred: it grows with inserted rows). `auto: false` makes new data wait for Update instead of redrawing at once (default `true`). `updated` is set on each refresh |
 | `frame`       | `{x, y, w, h}` in points | below the title    | Position on the slide (16:9 slide = 960 × 540 pt) |

@@ -2,6 +2,7 @@
  * Line charts and stacked / 100% area charts.
  */
 import { contrastText } from '../core/theme.ts';
+import type { ChartSpec, MarkerShape, Node, Theme } from '../core/types.ts';
 import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, type Level, type Scale, secondaryScale, valueScale } from './axes.ts';
 import { type Box, type Ctx, label, labelsShow, legend, pointColor, seriesColors, seriesNames, seriesNamesWidth, shareOf, valueText } from './common.ts';
 
@@ -77,7 +78,7 @@ export function layoutLine(ctx: Ctx, area: Box): void {
   const levelOf = (i: number, j = 0): Level | null => {
     if (isArea) return cum[j] ? { x: xs[i], y: y(cum[j][i]), value: cum[j][i], half: 0, mid: (y(cum[j][i]) + y(j ? cum[j - 1][i] : 0)) / 2 } : null;
     const v = series[j]?.values[i];
-    return typeof v === 'number' ? { x: xs[i], y: yOf(j)(v), value: v, half: theme.chart.marker / 2 + 1 } : null;
+    return typeof v === 'number' ? { x: xs[i], y: yOf(j)(v), value: v, half: (markerOf(spec, theme, j)?.size ?? 0) / 2 + 1 } : null;
   };
   if (namesW) {
     const named = series.flatMap((s, j) => {
@@ -109,7 +110,7 @@ export function layoutLine(ctx: Ctx, area: Box): void {
 export function drawLine(ctx: Ctx, j: number, xs: number[], y: Scale, color: string, overBars = false): void {
   const { spec, theme, fs } = ctx;
   const values = spec.series![j].values;
-  const markers = spec.markers !== false && theme.chart.marker > 0;
+  const mark = markerOf(spec, theme, j);
   // The series' own line (a dashed forecast), else the theme's.
   const ls = spec.series![j].lineStyle;
   const width = ls?.width ?? theme.chart.lineWidth;
@@ -122,12 +123,55 @@ export function drawLine(ctx: Ctx, j: number, xs: number[], y: Scale, color: str
   };
   values.forEach((v, i) => (typeof v === 'number' ? run.push([xs[i], y(v)]) : flush()));
   flush();
-  const m = theme.chart.marker;
   values.forEach((v, i) => {
     if (typeof v !== 'number') return;
-    if (markers) ctx.nodes.push({ kind: 'ellipse', x: xs[i] - m / 2, y: y(v) - m / 2, w: m, h: m, fill: pointColor(ctx, j, i, color), ref: { s: j, p: i } });
+    if (mark) ctx.nodes.push(markerNode(mark.shape, xs[i], y(v), mark.size, pointColor(ctx, j, i, color), { s: j, p: i }));
     if (!spec.labels?.values) return;
     const bubble = overBars ? { fill: theme.colors.background, size: fs * 0.9 } : {};
-    label(ctx, valueText(ctx, v, shareOf(spec, j, i), labelsShow(spec)), xs[i], y(v) - (markers ? m / 2 : 1) - fs * 0.15, { valign: 'b', ...bubble, role: 'label', ref: { s: j, p: i } });
+    label(ctx, valueText(ctx, v, shareOf(spec, j, i), labelsShow(spec)), xs[i], y(v) - (mark ? mark.size / 2 : 1) - fs * 0.15, { valign: 'b', ...bubble, role: 'label', ref: { s: j, p: i } });
   });
+}
+
+/**
+ * The markers of a line series: its own (`lineStyle.marker`), else the
+ * chart's (`markers`), else the theme's.
+ *
+ * Args:
+ *   spec: The chart.
+ *   theme: For the default shape and size.
+ *   j: Series index.
+ *
+ * Returns:
+ *   The shape and size in points; null when the line has no markers.
+ */
+export function markerOf(spec: ChartSpec, theme: Theme, j: number): { shape: Exclude<MarkerShape, 'none'>; size: number } | null {
+  const ls = spec.series?.[j]?.lineStyle;
+  const chart = spec.markers === false ? 'none' : typeof spec.markers === 'string' ? spec.markers : undefined;
+  const shape = ls?.marker ?? chart ?? theme.chart.markerShape ?? 'circle';
+  const size = ls?.markerSize ?? theme.chart.marker;
+  return shape === 'none' || !(size > 0) ? null : { shape, size };
+}
+
+/**
+ * One marker centred on a data point. Squares, diamonds and triangles are
+ * sized to look as big as a circle of the same size.
+ */
+function markerNode(shape: Exclude<MarkerShape, 'none'>, cx: number, cy: number, size: number, fill: string, ref: { s: number; p: number }): Node {
+  switch (shape) {
+    case 'square': {
+      const s = size * 0.9;
+      return { kind: 'rect', x: cx - s / 2, y: cy - s / 2, w: s, h: s, fill, ref };
+    }
+    case 'diamond': {
+      const r = size * 0.65;
+      return { kind: 'path', points: [[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]], closed: true, fill, preset: 'diamond', ref };
+    }
+    case 'triangle': {
+      // Centred on its centroid, a third of the way up from the base.
+      const [w, h] = [size * 1.2, size * 1.05];
+      return { kind: 'path', points: [[cx, cy - (h * 2) / 3], [cx + w / 2, cy + h / 3], [cx - w / 2, cy + h / 3]], closed: true, fill, preset: 'triangle', ref };
+    }
+    default:
+      return { kind: 'ellipse', x: cx - size / 2, y: cy - size / 2, w: size, h: size, fill, ref };
+  }
 }

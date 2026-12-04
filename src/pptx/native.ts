@@ -283,11 +283,13 @@ function planNode(n: Node, dx: number, dy: number, font: string, opts: PlanOptio
       const pts = n.points.map(([x, y]) => [x + dx, y + dy] as [number, number]);
       if (n.closed) {
         if (n.wedge && opts.adjustments) return [wedgeShape(n.wedge, dx, dy, n.fill, outline(n.stroke, n.width))];
-        if (n.preset !== 'diamond') return null;
+        if (!n.preset) return null;
         const xs = pts.map((p) => p[0]);
         const ys = pts.map((p) => p[1]);
         const [x, y] = [Math.min(...xs), Math.min(...ys)];
-        return [{ geometry: 'Diamond', left: x, top: y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, fill: n.fill, line: outline(n.stroke, n.width) }];
+        // Office's triangle points up, as a triangle marker does.
+        const geometry = n.preset === 'triangle' ? 'Triangle' : 'Diamond';
+        return [{ geometry, left: x, top: y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, fill: n.fill, line: outline(n.stroke, n.width) }];
       }
       if (!n.stroke) return [];
       const line = { color: n.stroke, weight: n.width ?? 0.75, ...(n.dash && { dash: n.dash }) };

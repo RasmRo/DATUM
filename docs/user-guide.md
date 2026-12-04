@@ -81,6 +81,8 @@ The chart on the slide follows every change as you make it: there is no button t
 
 To edit a chart, click it on the slide: the DATUM pane opens with it.
 
+**Light or dark pane.** The DATUM pane is dark when Office is (File › Account › Office Theme). The moon and sun button at the top of the pane switches it to dark or light for good.
+
 ## Entering data
 
 <img src="images/guide-data.png" alt="The Data tab with an Excel link and the datasheet" width="300" align="right">
@@ -129,7 +131,7 @@ The menus only offer what the chart can show: totals for stacked charts, value l
 
 **Use as default** makes the look the standard: every chart in the presentation changes, and new presentations on this computer start with it.
 
-**Lines in the Format tab.** Under **Format › Colours**, a line series has its width and pattern under its colour. **Format › Lines** has width, pattern and colour for each kind of line the chart draws: baseline, gridlines, connectors between stacked columns, annotation arrows.
+**Lines in the Format tab.** Under **Format › Colours**, a line series has its width, pattern and markers under its colour (**Chart markers** uses the chart's). **Format › Chart › Markers** sets the markers of all lines: none, circle, square, diamond or triangle, and their size. **Format › Lines** has width, pattern and colour for each kind of line the chart draws: baseline, gridlines, connectors between stacked columns, annotation arrows.
 
 **Delete a single element:** select it and click **Hide this one** (or **Hide** for all of its kind), e.g. one total of a stacked chart.
 
@@ -264,9 +266,9 @@ DATUM uses your company theme: fonts, colours and number format (e.g. `1.234,5` 
 **Change the theme of a presentation.** Click **DATUM › Theme** (or the palette icon at the top of the DATUM pane):
 
 - **Colours:** click a colour to pick another. The series colours are used in order (accent 1, accent 2, ...); **+** and **−** add and remove one. The named colours are the waterfall's increases, decreases and totals, the axis, gridlines, muted text (subtitle, note, axis numbers) and the background behind the chart.
-- **Text:** the font (pick one or type any installed font), its size and colour.
+- **Text:** the font, its size and colour. The font list starts like PowerPoint's: the heading and body fonts of the presentation's design, then Office's fonts on this computer (Aptos and the others Office downloads) and, with DATUM Desktop, every font installed in Windows. You can also type a font's name.
 - **Numbers:** the format (`1,234.5`, `1.234,5`, ...) and the number of decimals.
-- **Shapes:** the gap between bars, the width of lines and axes, and the size of line markers.
+- **Shapes:** the gap between bars, the width of lines and axes, and the markers on lines (none, circle, square, diamond or triangle) and their size.
 
 The preview shows each change. **Apply to presentation** stores the theme in the presentation and redraws all its DATUM charts at once; **Discard** goes back to the theme it has.
 

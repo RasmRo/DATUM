@@ -16,6 +16,7 @@
     "mekkoGap": 2,
     "lineWidth": 2,
     "marker": 5,
+    "markerShape": "circle",
     "axisWidth": 0.75,
     "barRadius": 2
   },

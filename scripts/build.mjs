@@ -20,7 +20,7 @@ import { extname, join, normalize } from 'node:path';
 import { parseArgs } from 'node:util';
 import * as esbuild from 'esbuild';
 import { zipSync } from 'fflate';
-import { writeAppIcons, writeRibbonIcons } from './icons.mjs';
+import { writeRibbonIcons } from './icons.mjs';
 
 const { values: opt } = parseArgs({
   options: {
@@ -43,10 +43,7 @@ function copyStatic() {
   mkdirSync(out, { recursive: true });
   for (const f of ['taskpane.html', 'taskpane.css']) cpSync(`src/addin/${f}`, `${out}/${f}`);
   cpSync('src/addin/assets', `${out}/assets`, { recursive: true });
-  if (!iconsDone) {
-    writeRibbonIcons(`${out}/assets/ribbon`);
-    writeAppIcons(`${out}/assets`);
-  }
+  if (!iconsDone) writeRibbonIcons(`${out}/assets/ribbon`);
   iconsDone = true;
   cpSync(opt.theme, `${out}/theme.json`);
   for (const f of ['index.html', 'manifest.xml']) writeFileSync(`${out}/${f}`, render(readFileSync(`src/addin/${f}`, 'utf8')));
@@ -129,7 +126,7 @@ if (opt.serve) serve();
 /** Serves the add-in over HTTPS with Office dev certificates (HTTP fallback). */
 function serve() {
   const certDir = join(homedir(), '.office-addin-dev-certs');
-  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.xml': 'application/xml', '.map': 'application/json' };
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain', '.xml': 'application/xml', '.map': 'application/json' };
   const handler = (req, res) => {
     const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
     const file = join(out, path || 'taskpane.html');

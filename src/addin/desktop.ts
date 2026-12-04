@@ -54,6 +54,8 @@ export interface Desktop {
    * False when it couldn't.
    */
   select(req: { slide?: string; chart: string; names: string[] }): Promise<boolean>;
+  /** The computer's fonts: installed in Windows, and Office's cloud fonts (Aptos, ...). */
+  fonts(): Promise<{ installed: string[]; office: string[] }>;
 }
 
 /**
@@ -122,6 +124,11 @@ export async function connectDesktop(role: 'excel' | 'powerpoint', doc: string):
         () => true,
         () => false,
       ),
+    fonts: async () => {
+      const r = await fetch('/api/fonts', { cache: 'no-store' });
+      const f = r.ok ? await r.json() : {};
+      return { installed: f.installed ?? [], office: f.office ?? [] };
+    },
     connections: async () => {
       const r = await fetch(`/api/connections?${new URLSearchParams({ book: doc })}`, { cache: 'no-store' });
       return r.ok ? ((await r.json()).connections ?? []) : [];

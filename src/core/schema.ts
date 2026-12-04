@@ -47,8 +47,13 @@ export const CHART_SCHEMA = {
           },
           lineStyle: {
             type: 'object',
-            description: 'Line series: {width in points, dash: solid | dash | dot}, e.g. a dashed line for a forecast.',
-            properties: { width: { type: 'number', minimum: 0.25, maximum: 12 }, dash: { enum: ['solid', 'dash', 'dot'] } },
+            description: 'Line series: {width in points, dash: solid | dash | dot, marker: circle | square | diamond | triangle | none, markerSize in points}, e.g. a dashed line without markers for a forecast.',
+            properties: {
+              width: { type: 'number', minimum: 0.25, maximum: 12 },
+              dash: { enum: ['solid', 'dash', 'dot'] },
+              marker: { enum: ['circle', 'square', 'diamond', 'triangle', 'none'] },
+              markerSize: { type: 'number', minimum: 1, maximum: 20 },
+            },
           },
         },
       },
@@ -133,7 +138,10 @@ export const CHART_SCHEMA = {
         },
       ],
     },
-    markers: { type: 'boolean', description: 'Line charts: dots on data points (default true).' },
+    markers: {
+      anyOf: [{ type: 'boolean' }, { enum: ['circle', 'square', 'diamond', 'triangle', 'none'] }],
+      description: "Line charts: markers on the data points. true (default): the theme's shape; false: none; a shape for every line (a series' lineStyle.marker wins).",
+    },
     decorations: {
       type: 'array',
       items: {
