@@ -2,7 +2,7 @@
 
 **Open-source, data-driven charts for PowerPoint.** Stacked and clustered columns, horizontal bars, waterfalls, line and area charts, pies, Mekko and Gantt, drawn as native, editable PowerPoint shapes. Data stays linked to Excel. Branding comes from one theme file. AI agents can edit every chart as plain JSON.
 
-<p align="center"><img src="docs/images/examples.svg" alt="DATUM chart examples" width="820"></p>
+<p align="center"><img src="docs/marketing/thumb-aqentra-clean.png" alt="A slide with DATUM charts, one of them linked to an Excel sheet" width="880"></p>
 
 - **No code needed:** a DATUM tab in PowerPoint and Excel, numbers pasted from Excel, and a click on any part of a chart to change it. See the [user guide](docs/user-guide.md).
 - **Excel ↔ PowerPoint, live:** charts follow their own block of Excel cells as you type, or the saved workbook when Excel is closed, so one sheet can feed many charts (named ranges survive inserted rows). **Copy chart** in Excel and <kbd>Ctrl</kbd>+<kbd>V</kbd> in PowerPoint, **Edit in Excel** from PowerPoint, and per-chart automatic or on-request updates. Linked cells get a frame that shows the title, category, series and value cells; drag it to change the cells, delete it to unlink.
@@ -12,6 +12,22 @@
 - **Corporate themes:** fonts, palette and number format live in one JSON file. Change it and every chart follows.
 - **Agent-native:** the chart spec is plain JSON stored inside the deck. Agents edit it with the `datum` CLI or the built-in MCP server, locally: data (written back to linked Excel cells), styles, themes and default designs, checking their work as a picture. Microsoft 365 Copilot uses the same actions through a Copilot agent (preview).
 - **Simple:** one-line install per user, no admin rights. One add-in, one CLI and two runtime dependencies. No cloud service, account or telemetry: the helper that links Excel and PowerPoint runs on your own computer.
+
+## See it work
+
+Both recorded live in PowerPoint and Excel.
+
+**Type in Excel, the chart in PowerPoint follows.**
+
+<p align="center"><img src="docs/marketing/excel-live.gif" alt="Typing new values for Costs and Price in Excel redraws the waterfall chart in PowerPoint" width="820"></p>
+
+**Ask your agent, it edits the chart** through DATUM's MCP server.
+
+<p align="center"><img src="docs/marketing/agent-edit.gif" alt="An AI agent greys out 2021 to 2024, highlights 2025 and adds a CAGR arrow and a new title" width="820"></p>
+
+**Every chart type consultants use**, as native PowerPoint shapes (exported from PowerPoint):
+
+<p align="center"><img src="docs/marketing/chart-types.png" alt="Stacked columns with CAGR, waterfall, Mekko, ranked bars, lines with a difference arrow, doughnut, columns with a line on a second axis, Gantt" width="880"></p>
 
 ## How it works
 
@@ -118,6 +134,12 @@ Every type takes `title`, `subtitle`, `note`, `labels` (number format), `axis` (
 The full reference is in [docs/spec.md](docs/spec.md). The machine-readable JSON Schema comes from `datum schema`, and there are more samples in [`examples/`](examples).
 
 ## Themes and corporate branding
+
+<p align="center"><img src="docs/marketing/themes-styles.png" alt="Your style. One file: the same chart in four themes, Boardroom, Neon, Editorial and Playful, which differ in font, colours, spacing, axes, legend and labels" width="820"></p>
+
+A theme sets more than colours: the font, bar spacing, axes and gridlines, line styles, where the legend sits and what the labels show. The same four themes in PowerPoint:
+
+<p align="center"><img src="docs/marketing/styles-in-powerpoint.png" alt="The four themes applied to a chart in PowerPoint" width="820"></p>
 
 A theme is a partial JSON file merged over [`themes/default.json`](themes/default.json):
 

@@ -18,6 +18,7 @@ import { roleBlocks, snapSpan, tintKeys } from '../src/addin/excel.ts';
 import { atOf, xAt } from '../src/charts/axes.ts';
 import { layout } from '../src/charts/index.ts';
 import { toSvg } from '../src/render/svg.ts';
+import { contrastText } from '../src/core/theme.ts';
 import { planShapes } from '../src/pptx/native.ts';
 import { readOfficeFonts } from '../src/pptx/officetheme.ts';
 import { NS, parseXml } from '../src/ooxml/xml.ts';
@@ -487,4 +488,11 @@ test("a presentation's own colours and fonts read as a theme", () => {
       `<a:minorFont><a:latin typeface="+mn-lt"/></a:minorFont></a:fontScheme></a:themeElements></a:theme>`,
   );
   assert.deepEqual(readOfficeFonts(theme), { heading: 'Aptos Display' });
+});
+
+test('labels stay readable on light fills when the theme text is light', () => {
+  assert.equal(contrastText('#0F2B46', '#1F2328'), '#FFFFFF');
+  assert.equal(contrastText('#C9DDF2', '#1F2328'), '#1F2328');
+  // A theme for dark slides: light text, but not on a light bar.
+  assert.equal(contrastText('#8BE5D8', '#E7EFFF'), '#1F2328');
 });

@@ -4,6 +4,8 @@ DATUM adds data-driven charts to PowerPoint: columns, bars, waterfalls, lines, a
 
 No programming is needed for anything in this guide.
 
+<p align="center"><img src="marketing/chart-types.png" alt="Chart types DATUM draws: stacked columns, waterfall, Mekko, bars, lines, doughnut, columns with a line, Gantt" width="820"></p>
+
 - [Install](#install)
 - [Your first chart](#your-first-chart)
 - [Entering data](#entering-data)
@@ -172,6 +174,8 @@ The menus are in the pane's preview because PowerPoint doesn't let add-ins add t
 
 With DATUM Desktop, a linked chart follows its Excel cells: type a number in Excel and the chart in PowerPoint changes. When the workbook isn't open, DATUM reads the saved file, so saving the workbook is enough.
 
+<p align="center"><img src="marketing/excel-live.gif" alt="Typing in Excel: the waterfall chart in PowerPoint changes as each value is entered" width="760"></p>
+
 A chart is linked to one block of cells, not to a whole sheet or workbook, so one sheet can hold the data of many charts. The pane shows the link as the workbook and its cells, e.g. *Sales.xlsx · Data!B2:F6*. Pick whichever way of starting fits how you work.
 
 ### A. Start in Excel: Copy chart, then Ctrl+V
@@ -261,6 +265,8 @@ In PowerPoint on the web, or with the add-in file alone, Excel and PowerPoint ca
 
 ## Company colours and fonts
 
+<p align="center"><img src="marketing/styles-in-powerpoint.png" alt="One chart in four themes: Boardroom, Neon, Editorial and Playful" width="760"></p>
+
 DATUM uses your company theme: fonts, colours and number format (e.g. `1.234,5` or `1,234.5`). Your IT team sets it up once, and every new chart uses it. Without one, DATUM writes numbers and dates the way your computer does (Windows region settings, or PowerPoint's language); change it under **Theme › Number format**.
 
 **Change the theme of a presentation.** Click **DATUM › Theme** (or the palette icon at the top of the DATUM pane):
@@ -277,6 +283,8 @@ The preview shows each change. **Apply to presentation** stores the theme in the
 **The presentation's own design.** DATUM doesn't take the colours of the PowerPoint template by itself, so charts look the same in every presentation. To use them, click **Theme › Use presentation colours**: DATUM takes accents 1 to 6 of the template (Design › Variants › Colors) as its colours and the template's body font. **Apply to presentation** redraws the charts with them; number format and everything else stay.
 
 ## AI assistants
+
+<p align="center"><img src="marketing/agent-edit.gif" alt="An AI agent asked to highlight 2025 greys out the other years and adds the growth rate" width="760"></p>
 
 AI assistants can read, change and show your charts: GitHub Copilot in VS Code, Claude and others that use MCP. The DATUM installer sets up VS Code (GitHub Copilot) and Claude Desktop where they are installed; restart them once afterwards (VS Code may ask you to trust the DATUM server).
 

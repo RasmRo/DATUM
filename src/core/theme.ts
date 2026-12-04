@@ -74,14 +74,21 @@ function pick(palette: string[], i: number): string {
  *   dark: Colour to use on light backgrounds.
  *
  * Returns:
- *   `#FFFFFF` for dark fills, otherwise `dark`.
+ *   `#FFFFFF` for dark fills, otherwise `dark` (or near-black when `dark`
+ *   is itself light).
  */
 export function contrastText(fill: string, dark: string): string {
-  const n = parseInt(fill.slice(1), 16);
+  if (luminance(fill) < 0.179) return '#FFFFFF';
+  // A light text colour (a theme for dark slides) can't be read on a light fill.
+  return /^#[0-9a-f]{6}$/i.test(dark) && luminance(dark) >= 0.179 ? '#1F2328' : dark;
+}
+
+/** Relative luminance of a `#RRGGBB` colour (0 black to 1 white). */
+function luminance(color: string): number {
+  const n = parseInt(color.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   });
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return luminance < 0.179 ? '#FFFFFF' : dark;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
