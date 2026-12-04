@@ -137,9 +137,7 @@ The full reference is in [docs/spec.md](docs/spec.md). The machine-readable JSON
 
 <p align="center"><img src="docs/marketing/themes-styles.png" alt="Your style. One file: the same chart in four themes, Boardroom, Neon, Editorial and Playful, which differ in font, colours, spacing, axes, legend and labels" width="820"></p>
 
-A theme sets more than colours: the font, bar spacing, axes and gridlines, line styles, where the legend sits and what the labels show. The same four themes in PowerPoint:
-
-<p align="center"><img src="docs/marketing/styles-in-powerpoint.png" alt="The four themes applied to a chart in PowerPoint" width="820"></p>
+A theme sets more than colours: the font, bar spacing, axes and gridlines, line styles, where the legend sits and what the labels show.
 
 A theme is a partial JSON file merged over [`themes/default.json`](themes/default.json):
 
