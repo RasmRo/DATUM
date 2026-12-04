@@ -148,9 +148,10 @@ function manifest(base: string, version: string): object {
     },
     developer: {
       name: 'DATUM',
-      websiteUrl: 'https://github.com/RasmRo/DATUM',
-      privacyUrl: 'https://github.com/RasmRo/DATUM',
-      termsOfUseUrl: 'https://github.com/RasmRo/DATUM',
+      websiteUrl: 'https://datum.aqentra.ai/',
+      privacyUrl: 'https://datum.aqentra.ai/#privacy',
+      // Open source: the licence is the terms of use.
+      termsOfUseUrl: 'https://github.com/RasmRo/DATUM/blob/main/LICENSE',
     },
     icons: { color: 'color.png', outline: 'outline.png' },
     accentColor: '#0F2B46',
