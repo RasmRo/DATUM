@@ -42,10 +42,10 @@ Install DATUM Desktop for your user account (no admin rights):
 
 | | |
 | --- | --- |
-| **Windows** (PowerShell) | `irm https://rasmro.github.io/DATUM/install.ps1 \| iex` |
-| **Mac** (Terminal) | `curl -fsSL https://rasmro.github.io/DATUM/install.sh \| bash` |
+| **Windows** (PowerShell) | `irm https://datum.aqentra.ai/install.ps1 \| iex` |
+| **Mac** (Terminal) | `curl -fsSL https://datum.aqentra.ai/install.sh \| bash` |
 
-Or download [`datum-desktop.zip`](https://rasmro.github.io/DATUM/datum-desktop.zip), unzip it and run `install.cmd` (Windows) or `bash install.sh` (Mac). The installer:
+Or download [`datum-desktop.zip`](https://datum.aqentra.ai/datum-desktop.zip), unzip it and run `install.cmd` (Windows) or `bash install.sh` (Mac). The installer:
 
 1. copies DATUM and a private Node.js (checked against nodejs.org's SHA-256 list) to `%LOCALAPPDATA%\DATUM` or `~/Library/Application Support/DATUM`;
 2. creates a certificate for `https://localhost` and asks you to trust it (one confirmation dialog);
@@ -53,7 +53,7 @@ Or download [`datum-desktop.zip`](https://rasmro.github.io/DATUM/datum-desktop.z
 
 The installer ends with a checklist (lines marked **FIX** say what to do). Restart PowerPoint and Excel, then use the **DATUM** tab (if it isn't there yet: **Home › Add-ins › Developer Add-ins › DATUM**, once). **New chart** puts a chart on the slide; type or paste your numbers and it follows. The [user guide](docs/user-guide.md) walks through everything, including the Excel link. To remove DATUM, run `uninstall.cmd` or `uninstall.sh` in the same folder.
 
-**PowerPoint on the web, or deployed by IT:** the install page ([rasmro.github.io/DATUM](https://rasmro.github.io/DATUM/)) also offers the add-in file on its own. Upload it under **Home › Add-ins › More add-ins › My add-ins › Upload my add-in**, or deploy it to everyone in the **Microsoft 365 admin center › Settings › Integrated apps**. Without DATUM Desktop, linked charts update on **Update** after saving the workbook, instead of live.
+**PowerPoint on the web, or deployed by IT:** the install page ([datum.aqentra.ai](https://datum.aqentra.ai/)) also offers the add-in file on its own. Upload it under **Home › Add-ins › More add-ins › My add-ins › Upload my add-in**, or deploy it to everyone in the **Microsoft 365 admin center › Settings › Integrated apps**. Without DATUM Desktop, linked charts update on **Update** after saving the workbook, instead of live.
 
 You can also try the pane without installing anything: open `taskpane.html` from the install page in any browser (it downloads a `.pptx`).
 

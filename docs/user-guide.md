@@ -22,10 +22,10 @@ DATUM has two parts: the **DATUM add-in** inside PowerPoint and Excel, and **DAT
 1. Open **PowerShell** (Start menu, type *PowerShell*), paste this line and press <kbd>Enter</kbd>:
 
    ```powershell
-   irm https://rasmro.github.io/DATUM/install.ps1 | iex
+   irm https://datum.aqentra.ai/install.ps1 | iex
    ```
 
-   Or download [datum-desktop.zip](https://rasmro.github.io/DATUM/datum-desktop.zip), unzip it and double-click **install.cmd**. If Windows warns about an unknown publisher, click **More info › Run anyway**.
+   Or download [datum-desktop.zip](https://datum.aqentra.ai/datum-desktop.zip), unzip it and double-click **install.cmd**. If Windows warns about an unknown publisher, click **More info › Run anyway**.
 2. Windows asks whether to install a certificate for *DATUM Desktop localhost*. Click **Yes**: Office uses it to open DATUM from your own computer.
 3. The installer ends with a checklist. Every line should start with **OK**; a line marked **FIX** says what to do.
 4. Restart PowerPoint and Excel. DATUM has its own **DATUM** tab: next to **Home** in PowerPoint, at the end of the ribbon in Excel. If it isn't there, choose **Home › Add-ins** and pick **DATUM** under *Developer Add-ins* (once per app).
@@ -36,18 +36,18 @@ DATUM has two parts: the **DATUM add-in** inside PowerPoint and Excel, and **DAT
 2. Open **Terminal** (<kbd>Cmd</kbd>+<kbd>Space</kbd>, type *Terminal*), paste this line and press <kbd>Enter</kbd>:
 
    ```bash
-   curl -fsSL https://rasmro.github.io/DATUM/install.sh | bash
+   curl -fsSL https://datum.aqentra.ai/install.sh | bash
    ```
 
 3. Enter your Mac password when asked; this trusts the DATUM certificate. If macOS asks whether Terminal may access data from other apps, click **Allow**; this is how DATUM adds itself to PowerPoint and Excel.
 4. The installer ends with a checklist. Every line should start with **OK**; a line marked **FIX** says what to do.
 5. Open PowerPoint. The first time, choose **Home › Add-ins** and pick **DATUM** under *Developer Add-ins*. After that, DATUM has its own **DATUM** tab. Do the same once in Excel.
 
-Use your company's install link instead of `rasmro.github.io/DATUM` if it has its own build (for example with the company theme).
+Use your company's install link instead of `datum.aqentra.ai` if it has its own build (for example with the company theme).
 
 ### Without installing anything
 
-In **PowerPoint on the web**, or if your IT team adds DATUM for everyone (they upload one file in the Microsoft 365 admin center), DATUM works without DATUM Desktop. Download the add-in file from the [install page](https://rasmro.github.io/DATUM/) and, in PowerPoint on the web, choose **Home › Add-ins › More add-ins › My add-ins › Upload my add-in**. Charts can still be linked to Excel, but they update when you click **Update** rather than as you type (see [Without DATUM Desktop](#without-datum-desktop)).
+In **PowerPoint on the web**, or if your IT team adds DATUM for everyone (they upload one file in the Microsoft 365 admin center), DATUM works without DATUM Desktop. Download the add-in file from the [install page](https://datum.aqentra.ai/) and, in PowerPoint on the web, choose **Home › Add-ins › More add-ins › My add-ins › Upload my add-in**. Charts can still be linked to Excel, but they update when you click **Update** rather than as you type (see [Without DATUM Desktop](#without-datum-desktop)).
 
 ### Checking and removing
 

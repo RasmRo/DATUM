@@ -3,126 +3,417 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DATUM · data-driven charts for PowerPoint</title>
+    <title>DATUM · data-driven charts for PowerPoint · Aqentra AI</title>
+    <meta name="description" content="DATUM is a free, open-source add-in for data-driven charts in PowerPoint, linked to Excel. Native shapes, your company's colours, one-line install without admin rights." />
+    <meta name="theme-color" content="#070e1a" />
+    <meta name="color-scheme" content="dark" />
     <link rel="icon" href="assets/icon-32.png" />
+    <!--
+      Styled like aqentra.ai, but self-contained: DATUM Desktop serves this page
+      from https://localhost too, so fonts and images come from assets/ and
+      nothing loads from another site.
+    -->
     <style>
-      :root { --accent: #0f2b46; --text: #1f2328; --muted: #6b7680; --line: #e4e7eb; --soft: #f5f6f8; }
-      * { box-sizing: border-box; }
-      body { margin: 0; font: 15px/1.6 'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif; color: var(--text); }
-      main { max-width: 760px; margin: 0 auto; padding: 48px 24px 64px; }
+      /* Fonts: SIL Open Font License, assets/fonts/OFL.txt. */
       @font-face { font-family: 'Sora'; font-weight: 700; font-display: swap; src: url('assets/fonts/sora-700.woff2') format('woff2'); }
-      .brand { font: 700 18px/1 'Sora', 'Segoe UI', sans-serif; letter-spacing: 0.04em; display: flex; align-items: center; gap: 10px; }
-      .mark { width: 30px; height: 30px; display: block; }
-      h1 { font-size: 30px; line-height: 1.25; margin: 28px 0 8px; }
-      h2 { font-size: 18px; margin: 40px 0 12px; }
-      p.lead { color: var(--muted); font-size: 17px; margin: 0 0 28px; }
-      .actions { display: flex; flex-wrap: wrap; gap: 10px; }
-      .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 1px solid var(--accent); color: var(--accent); }
-      .btn.primary { background: var(--accent); color: #fff; }
-      ol, ul { padding-left: 22px; }
-      li { margin-bottom: 8px; }
-      .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 12px; }
-      .card h3 { margin: 0 0 6px; font-size: 15px; }
-      .card p, .card ol { margin: 0; color: var(--muted); }
-      .card ol { margin-top: 8px; }
-      .card b, .card code { color: var(--text); }
-      .tag { font-size: 12px; font-weight: 600; color: var(--accent); background: var(--soft); border-radius: 99px; padding: 2px 8px; margin-left: 6px; }
-      .cmd { display: flex; align-items: center; gap: 8px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 6px 6px 12px; margin: 4px 0; }
-      .cmd code { flex: 1; background: none; padding: 0; overflow-x: auto; white-space: nowrap; }
-      .cmd button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 3px 10px; cursor: pointer; }
-      .banner { border: 1px solid #1a7f37; background: color-mix(in srgb, #1a7f37 7%, #fff); border-radius: 10px; padding: 12px 16px; margin: 0 0 28px; }
-      kbd { font: 12px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
-      code { font: 13px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
-      .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 24px; padding: 0; list-style: none; }
-      .features li { margin: 0; }
-      .features b { display: block; }
-      .features span { color: var(--muted); font-size: 14px; }
-      footer { color: var(--muted); font-size: 13px; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
-      a { color: var(--accent); }
+      @font-face { font-family: 'Plus Jakarta Sans'; font-weight: 400; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-400.woff2') format('woff2'); }
+      @font-face { font-family: 'Plus Jakarta Sans'; font-weight: 600; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-600.woff2') format('woff2'); }
+      @font-face { font-family: 'Plus Jakarta Sans'; font-weight: 700; font-display: swap; src: url('assets/fonts/plus-jakarta-sans-700.woff2') format('woff2'); }
+
+      /* Aqentra's palette: deep navy, blue and mint, a magenta-to-orange call to action. */
+      :root {
+        --blue: 99 182 255;
+        --mint: 139 229 216;
+        --magenta: 246 79 255;
+        --orange: 255 143 63;
+        --heading: #f5f9ff;
+        --text: #e7efff;
+        --muted: rgb(211 224 246 / 0.78);
+        --line: rgb(128 161 220 / 0.22);
+        --line-strong: rgb(139 185 255 / 0.4);
+        --cta: linear-gradient(140deg, #f64fff 0%, #d86a0e 100%);
+        --ease: cubic-bezier(0.2, 0.65, 0.3, 1);
+        --sans: 'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+        --display: 'Sora', 'Segoe UI', sans-serif;
+        --mono: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+        color-scheme: dark;
+      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      html { background: #04080f; scroll-behavior: smooth; }
+      body { margin: 0; font: 17px/1.6 var(--sans); color: var(--text); -webkit-font-smoothing: antialiased; }
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+          radial-gradient(circle at 12% 6%, rgb(104 215 255 / 0.1), transparent 36%),
+          radial-gradient(circle at 88% 12%, rgb(var(--mint) / 0.07), transparent 38%),
+          radial-gradient(circle at 74% 78%, rgb(var(--magenta) / 0.08), transparent 44%),
+          radial-gradient(circle at 20% 84%, rgb(var(--blue) / 0.06), transparent 42%),
+          linear-gradient(170deg, #04080f 0%, #050a13 52%, #04080f 100%);
+      }
+      a { color: rgb(var(--blue)); text-underline-offset: 0.2em; transition: color 160ms var(--ease); }
+      a:hover { color: #97d3ff; }
+      b { color: var(--heading); }
+      :focus-visible { outline: none; box-shadow: 0 0 0 3px rgb(99 182 255 / 0.4); border-radius: 8px; }
+      ::selection { background: rgb(97 174 255 / 0.34); color: #f5faff; }
+      code { font: 13.5px var(--mono); background: rgb(24 40 67 / 0.8); color: #d8eaff; padding: 2px 6px; border-radius: 5px; }
+      kbd { font: 12.5px var(--mono); color: var(--text); background: rgb(24 40 67 / 0.8); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; }
+      h1, h2, h3 { font-family: var(--display); font-weight: 700; color: var(--heading); }
+
+      /* Header, as on aqentra.ai. */
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: rgb(7 14 26 / 0.78);
+        backdrop-filter: blur(16px) saturate(1.3);
+        -webkit-backdrop-filter: blur(16px) saturate(1.3);
+        border-bottom: 1px solid var(--line);
+      }
+      .nav { max-width: 1168px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; color: #fff; font-weight: 700; font-size: 17px; letter-spacing: -0.01em; text-decoration: none; }
+      .brand:hover { color: #fff; opacity: 0.82; }
+      .brand img { width: 32px; height: 32px; display: block; }
+      .nav-links { display: flex; align-items: center; gap: 2px; }
+      .nav-links a { padding: 7px 14px; border-radius: 999px; color: rgb(197 214 243 / 0.72); font-size: 14.5px; font-weight: 600; text-decoration: none; transition: color 160ms var(--ease), background-color 160ms var(--ease); }
+      .nav-links a:hover { color: #fff; background: rgb(255 255 255 / 0.06); }
+
+      main { max-width: 1168px; margin: 0 auto; padding: 0 24px 96px; }
+      section { padding-top: 96px; scroll-margin-top: 40px; }
+      .kicker { margin: 0 0 10px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #c4b5fd; }
+      h2 { margin: 0 0 30px; font-size: clamp(26px, 3vw, 36px); line-height: 1.15; letter-spacing: -0.02em; }
+
+      /* Glass card with an accent hairline across the top, as on aqentra.ai. */
+      .panel {
+        --accent: var(--blue);
+        position: relative;
+        border: 1px solid rgb(144 183 246 / 0.22);
+        border-radius: 20px;
+        background:
+          linear-gradient(160deg, rgb(28 45 72 / 0.5) 0%, rgb(15 29 50 / 0.46) 48%, rgb(10 20 36 / 0.5) 100%),
+          radial-gradient(circle at 82% -10%, rgb(var(--accent) / 0.13), transparent 44%);
+        box-shadow: 0 18px 40px rgb(4 10 21 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.05);
+      }
+      .panel::before {
+        content: '';
+        position: absolute;
+        inset: -1px;
+        border: 1px solid rgb(var(--accent) / 0.95);
+        border-radius: inherit;
+        pointer-events: none;
+        -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 12px, transparent 24px);
+        mask-image: linear-gradient(to bottom, #000 0, #000 12px, transparent 24px);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 22px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: rgb(19 34 57 / 0.7);
+        color: rgb(231 239 255 / 0.92);
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-decoration: none;
+        transition: transform 260ms var(--ease), border-color 260ms var(--ease), background-color 260ms var(--ease), box-shadow 260ms var(--ease), color 260ms var(--ease);
+      }
+      .btn:hover { transform: translateY(-1px); border-color: var(--line-strong); background: rgb(24 40 66 / 0.82); color: #fff; }
+      .btn.primary { background: var(--cta); border-color: rgb(255 168 236 / 0.65); color: #fff; }
+      .btn.primary:hover { box-shadow: 0 0 0 4px rgb(245 126 255 / 0.2); }
+      .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+      /* Hero */
+      .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 56px; align-items: center; padding-top: 72px; }
+      .lockup { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+      .lockup .mark { width: 48px; height: 48px; display: block; border-radius: 13px; box-shadow: 0 10px 24px rgb(3 9 21 / 0.45); }
+      .lockup .name { font: 700 22px/1 var(--display); letter-spacing: 0.06em; color: #fff; }
+      .badge { padding: 5px 11px; border-radius: 999px; border: 1px solid rgb(var(--mint) / 0.35); background: rgb(var(--mint) / 0.08); color: rgb(var(--mint)); font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+      h1 { margin: 26px 0 18px; font-size: clamp(34px, 4.4vw, 54px); line-height: 1.06; letter-spacing: -0.03em; text-wrap: balance; }
+      .kw { background: var(--cta); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+      .lead { margin: 0 0 28px; max-width: 56ch; font-size: 18px; line-height: 1.7; color: rgb(226 238 252 / 0.86); }
+      .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+      .visual { position: relative; margin: 0; isolation: isolate; }
+      .visual::before {
+        content: '';
+        position: absolute;
+        inset: 6% 4%;
+        z-index: -1;
+        background:
+          radial-gradient(circle at 25% 25%, rgb(var(--blue) / 0.5), transparent 60%),
+          radial-gradient(circle at 80% 85%, rgb(var(--magenta) / 0.4), transparent 60%);
+        filter: blur(50px);
+      }
+      .visual img { display: block; width: 100%; height: auto; border-radius: 14px; background: #fff; box-shadow: 0 30px 70px rgb(1 4 9 / 0.65), 0 0 0 1px rgb(139 185 255 / 0.3); }
+
+      /* Shown when DATUM Desktop serves this page. */
+      .banner { --accent: var(--mint); display: flex; gap: 14px; align-items: flex-start; padding: 16px 20px; margin: 0 0 26px; font-size: 15.5px; color: rgb(220 233 250 / 0.88); }
+      .banner .dot { flex: 0 0 auto; width: 10px; height: 10px; margin-top: 7px; border-radius: 50%; background: rgb(var(--mint)); box-shadow: 0 0 0 4px rgb(var(--mint) / 0.2), 0 0 14px rgb(var(--mint) / 0.7); }
+
+      /* What you get */
+      .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+      .features li { padding: 22px 22px 20px; }
+      .features li:nth-child(4n + 2) { --accent: var(--mint); }
+      .features li:nth-child(4n + 3) { --accent: var(--magenta); }
+      .features li:nth-child(4n + 4) { --accent: var(--orange); }
+      .features b { display: block; margin-bottom: 6px; font: 700 17px/1.3 var(--display); }
+      .features span { font-size: 15px; line-height: 1.6; color: var(--muted); }
+
+      /* Install */
+      .install { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+      .card { padding: 26px 26px 24px; }
+      .card.mac { --accent: var(--mint); }
+      .card.wide { --accent: var(--magenta); grid-column: 1 / -1; }
+      .card h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 21px; line-height: 1.3; }
+      .card > p { margin: 0 0 18px; color: var(--muted); font-size: 15.5px; }
+      .card.wide > p { margin: 0; }
+      .tag { padding: 5px 9px; border-radius: 999px; border: 1px solid rgb(var(--mint) / 0.3); background: rgb(var(--mint) / 0.1); color: rgb(var(--mint)); font: 700 11px/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; }
+      /* minmax(0, 1fr): a long command scrolls inside its box instead of widening the card. */
+      .steps { counter-reset: step; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; padding: 0; list-style: none; }
+      .steps > li { counter-increment: step; position: relative; padding-left: 40px; font-size: 15.5px; line-height: 1.6; color: rgb(220 233 250 / 0.86); }
+      .steps > li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: -1px;
+        width: 27px;
+        height: 27px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        border: 1px solid rgb(var(--accent) / 0.5);
+        background: rgb(var(--accent) / 0.16);
+        color: #fff;
+        font: 700 13px/1 var(--display);
+      }
+      .cmd { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 6px 6px 6px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgb(4 8 16 / 0.75); box-shadow: inset 0 0 10px rgb(0 0 0 / 0.5); }
+      /* Long commands wrap rather than hide their end; Copy copies the text unchanged. */
+      .cmd code { flex: 1; min-width: 0; padding: 4px 0; background: none; white-space: normal; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.55; }
+      .cmd button { flex: 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: rgb(19 34 57 / 0.9); color: #e9f3ff; font: 600 13px var(--sans); cursor: pointer; transition: border-color 160ms var(--ease), color 160ms var(--ease); }
+      .cmd button:hover { border-color: var(--line-strong); color: #fff; }
+      .note { margin: 22px 0 0; max-width: 92ch; font-size: 15px; color: var(--muted); }
+
+      /* How you use it */
+      .flow { counter-reset: flow; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+      .flow li { counter-increment: flow; padding: 54px 20px 22px; font-size: 15px; line-height: 1.6; color: var(--muted); }
+      .flow li:nth-child(4n + 2) { --accent: var(--mint); }
+      .flow li:nth-child(4n + 3) { --accent: var(--magenta); }
+      .flow li:nth-child(4n + 4) { --accent: var(--orange); }
+      .flow li::after { content: counter(flow, decimal-leading-zero); position: absolute; top: 20px; left: 20px; font: 700 20px/1 var(--display); color: rgb(var(--accent) / 0.85); }
+      .flow b { font-weight: 700; }
+
+      /* Privacy and help */
+      .privacy { --accent: var(--mint); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 40px; padding: 30px; }
+      .privacy h3 { margin: 0 0 6px; font-size: 17px; line-height: 1.35; }
+      .privacy p { margin: 0; font-size: 15.5px; line-height: 1.65; color: var(--muted); }
+      .help { --accent: var(--orange); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; padding: 26px 30px; }
+      .help p { margin: 0; max-width: 64ch; font-size: 15.5px; line-height: 1.65; color: var(--muted); }
+
+      /* Footer, as on aqentra.ai. */
+      .site-footer { border-top: 1px solid rgb(168 198 245 / 0.45); background: linear-gradient(180deg, rgb(11 20 36 / 0.96) 0%, rgb(9 16 30 / 0.96) 100%); padding: 22px 24px 34px; }
+      .footer-inner { max-width: 1120px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; font-size: 15px; color: #f2f7ff; }
+      .legal { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+      .legal a { color: #f5f9ff; text-decoration: none; }
+      .legal a:hover { color: #fff; text-decoration: underline; }
+      .fine { max-width: 1120px; margin: 14px auto 0; font-size: 13px; color: rgb(197 214 243 / 0.6); }
+      .fine a { color: rgb(197 214 243 / 0.85); }
+
+      @media (max-width: 960px) {
+        .hero { grid-template-columns: 1fr; gap: 44px; padding-top: 48px; }
+        .visual { max-width: 640px; }
+        .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 760px) {
+        body { font-size: 16px; }
+        main { padding: 0 16px 72px; }
+        .nav { padding: 10px 16px; }
+        .nav-links .extra { display: none; }
+        section { padding-top: 72px; }
+        .install, .privacy, .features { grid-template-columns: 1fr; }
+        .card, .privacy, .help { padding: 22px 18px; }
+        .footer-inner { justify-content: center; text-align: center; }
+        .legal { justify-content: center; }
+        .fine { text-align: center; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        * { transition: none !important; }
+      }
     </style>
   </head>
   <body>
+    <header class="site-header">
+      <nav class="nav" aria-label="Main navigation">
+        <a class="brand" href="https://aqentra.ai/"><img src="assets/aqentra-logo.svg" alt="" width="32" height="32" />Aqentra AI</a>
+        <div class="nav-links">
+          <a href="https://aqentra.ai/free-assets">Free Assets</a>
+          <a href="#install">Install</a>
+          <a class="extra" href="https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md">User guide</a>
+          <a class="extra" href="https://github.com/RasmRo/DATUM">GitHub</a>
+        </div>
+      </nav>
+    </header>
+
     <main>
-      <div class="brand"><img class="mark" src="assets/logo.svg" alt="" />DATUM</div>
-      <h1>Data-driven charts for PowerPoint, linked to Excel.</h1>
-      <p class="lead">
-        Stacked and clustered columns, bars, waterfalls, lines, areas, pies, Mekko and Gantt, drawn as native PowerPoint shapes in your company's
-        colours. Free and open source. Your data never leaves your computer.
-      </p>
-      <div class="banner" id="running" hidden>
-        <b>DATUM Desktop <span id="version"></span> is running on this computer.</b><br />
-        Restart PowerPoint and Excel if they were open during the installation, then open the <b>DATUM</b> tab.
-        <span id="clients"></span>
-      </div>
-      <div class="actions">
-        <a class="btn primary" href="#install">Install</a>
-        <a class="btn" href="taskpane.html">Try it in the browser</a>
-        <a class="btn" href="https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md">User guide</a>
+      <div class="hero">
+        <div>
+          <div class="lockup">
+            <img class="mark" src="assets/logo.svg" alt="" width="48" height="48" />
+            <span class="name">DATUM</span>
+            <span class="badge">Free &amp; open source</span>
+          </div>
+          <h1>Data-driven charts for PowerPoint, <span class="kw">linked to Excel</span>.</h1>
+          <p class="lead">
+            Stacked and clustered columns, bars, waterfalls, lines, areas, pies, Mekko and Gantt, drawn as native PowerPoint shapes in your company's
+            colours. Free and open source. Your data never leaves your computer.
+          </p>
+          <div class="banner panel" id="running" hidden>
+            <span class="dot" aria-hidden="true"></span>
+            <div>
+              <b>DATUM Desktop <span id="version"></span> is running on this computer.</b><br />
+              Restart PowerPoint and Excel if they were open during the installation, then open the <b>DATUM</b> tab.
+              <span id="clients"></span>
+            </div>
+          </div>
+          <div class="actions">
+            <a class="btn primary" href="#install">Install <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v11M5 10l5 5 5-5"></path></svg></a>
+            <a class="btn" href="taskpane.html">Try it in the browser</a>
+            <a class="btn" href="https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md">User guide</a>
+          </div>
+        </div>
+        <figure class="visual">
+          <img src="assets/examples.svg" alt="Stacked column, waterfall, Mekko and Gantt charts made with DATUM" width="872" height="532" />
+        </figure>
       </div>
 
-      <h2>What you get</h2>
-      <ul class="features">
-        <li><b>Live Excel links</b><span>Change a number in Excel and the chart in PowerPoint follows as you type, or when the workbook is saved.</span></li>
-        <li><b>Updates in place</b><span>Only the shapes that change are redrawn, keeping the chart's size, position and layering.</span></li>
-        <li><b>Send to PowerPoint</b><span>Select cells in Excel, click once, and the chart appears on your current slide.</span></li>
-        <li><b>Your brand</b><span>Company colours, fonts and number formats as defaults for every new chart.</span></li>
-        <li><b>OneDrive and SharePoint</b><span>Links find synced workbooks on each colleague's computer.</span></li>
-        <li><b>Works with AI agents</b><span>Every chart is plain JSON that agents and scripts can read and change.</span></li>
-      </ul>
+      <section aria-labelledby="features-title">
+        <p class="kicker">What you get</p>
+        <h2 id="features-title">Charts that follow your numbers</h2>
+        <ul class="features">
+          <li class="panel"><b>Live Excel links</b><span>Change a number in Excel and the chart in PowerPoint follows as you type, or when the workbook is saved.</span></li>
+          <li class="panel"><b>Updates in place</b><span>Only the shapes that change are redrawn, keeping the chart's size, position and layering.</span></li>
+          <li class="panel"><b>Send to PowerPoint</b><span>Select cells in Excel, click once, and the chart appears on your current slide.</span></li>
+          <li class="panel"><b>Your brand</b><span>Company colours, fonts and number formats as defaults for every new chart.</span></li>
+          <li class="panel"><b>OneDrive and SharePoint</b><span>Links find synced workbooks on each colleague's computer.</span></li>
+          <li class="panel"><b>Works with AI agents</b><span>Every chart is plain JSON that agents and scripts can read and change.</span></li>
+        </ul>
+      </section>
 
-      <h2 id="install">Install</h2>
-      <div class="card">
-        <h3>Windows <span class="tag">recommended</span></h3>
-        <p>For PowerPoint and Excel from Microsoft 365. No admin rights needed; nothing is installed outside your user profile.</p>
-        <ol>
-          <li>Open <b>PowerShell</b> (Start menu, type <i>PowerShell</i>), paste this line and press <kbd>Enter</kbd>:
-            <div class="cmd"><code>irm {BASE}install.ps1 | iex</code><button type="button">Copy</button></div>
-            Or <a href="datum-desktop.zip">download the zip</a>, unzip it and double-click <code>install.cmd</code>.
-          </li>
-          <li>Windows asks whether to install the <i>DATUM Desktop localhost</i> certificate: click <b>Yes</b>. It lets Office open DATUM from your own computer.</li>
-          <li>Restart PowerPoint and Excel. DATUM has its own <b>DATUM</b> tab. If it isn't there, open <b>Home › Add-ins</b> and choose <b>DATUM</b> under <i>Developer Add-ins</i> (once per app).</li>
+      <section id="install" aria-labelledby="install-title">
+        <p class="kicker">Install</p>
+        <h2 id="install-title">One line, no admin rights</h2>
+        <div class="install">
+          <div class="card panel">
+            <h3>Windows <span class="tag">recommended</span></h3>
+            <p>For PowerPoint and Excel from Microsoft 365. No admin rights needed; nothing is installed outside your user profile.</p>
+            <ol class="steps">
+              <li>Open <b>PowerShell</b> (Start menu, type <i>PowerShell</i>), paste this line and press <kbd>Enter</kbd>:
+                <div class="cmd"><code>irm {BASE}install.ps1 | iex</code><button type="button">Copy</button></div>
+                Or <a href="datum-desktop.zip">download the zip</a>, unzip it and double-click <code>install.cmd</code>.
+              </li>
+              <li>Windows asks whether to install the <i>DATUM Desktop localhost</i> certificate: click <b>Yes</b>. It lets Office open DATUM from your own computer.</li>
+              <li>Restart PowerPoint and Excel. DATUM has its own <b>DATUM</b> tab. If it isn't there, open <b>Home › Add-ins</b> and choose <b>DATUM</b> under <i>Developer Add-ins</i> (once per app).</li>
+            </ol>
+          </div>
+          <div class="card mac panel">
+            <h3>Mac</h3>
+            <p>For PowerPoint and Excel from Microsoft 365. Open both apps once before installing.</p>
+            <ol class="steps">
+              <li>Open <b>Terminal</b> (<kbd>Cmd</kbd>+<kbd>Space</kbd>, type <i>Terminal</i>), paste this line and press <kbd>Enter</kbd>:
+                <div class="cmd"><code>curl -fsSL {BASE}install.sh | bash</code><button type="button">Copy</button></div>
+              </li>
+              <li>Enter your Mac password to trust the DATUM certificate, and click <b>Allow</b> if macOS asks whether Terminal may access data from other apps (that is how DATUM adds itself to PowerPoint and Excel).</li>
+              <li>Restart PowerPoint and Excel. The first time, open <b>Home › Add-ins</b> and choose <b>DATUM</b> under <i>Developer Add-ins</i>; then it has its own <b>DATUM</b> tab.</li>
+            </ol>
+          </div>
+          <div class="card wide panel">
+            <h3>Without installing anything: PowerPoint on the web, or your IT team adds it</h3>
+            <p>
+              <a href="manifest.xml" download="datum-manifest.xml">Download the add-in file</a>. In PowerPoint on the web, open <b>Home › Add-ins › More add-ins › My add-ins › Upload my add-in</b> and choose it.
+              An administrator can deploy the same file to everyone in the Microsoft 365 admin center (<b>Settings › Integrated apps › Upload custom apps</b>).
+              Without DATUM Desktop, linked charts update when you click <b>Update</b> and choose the saved workbook.
+            </p>
+          </div>
+        </div>
+        <p class="note">Needs Microsoft 365 (version 2504 or later on Windows, 16.96 or later on Mac) or Office on the web. The installer ends with a checklist; run it again any time to re-check. To remove DATUM, run <code>uninstall.cmd</code> (Windows) or <code>uninstall.sh</code> (Mac) in its folder.</p>
+      </section>
+
+      <section aria-labelledby="use-title">
+        <p class="kicker">How you use it</p>
+        <h2 id="use-title">From numbers to a finished slide</h2>
+        <ol class="flow">
+          <li class="panel"><b>Pick a chart</b> in the DATUM pane, or paste cells copied from Excel.</li>
+          <li class="panel"><b>Type or paste your numbers</b> in the datasheet. The preview updates as you type.</li>
+          <li class="panel"><b>Format it</b>: title, number format (k, m, bn), axes, legend and colours. Click a bar to colour it.</li>
+          <li class="panel"><b>Insert</b> with one click (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). Select the chart on the slide later to change it.</li>
+          <li class="panel"><b>Edit in Excel</b>: DATUM saves the data as a workbook next to your presentation and opens it. Change numbers there; the chart follows.</li>
         </ol>
-      </div>
-      <div class="card">
-        <h3>Mac</h3>
-        <p>For PowerPoint and Excel from Microsoft 365. Open both apps once before installing.</p>
-        <ol>
-          <li>Open <b>Terminal</b> (<kbd>Cmd</kbd>+<kbd>Space</kbd>, type <i>Terminal</i>), paste this line and press <kbd>Enter</kbd>:
-            <div class="cmd"><code>curl -fsSL {BASE}install.sh | bash</code><button type="button">Copy</button></div>
-          </li>
-          <li>Enter your Mac password to trust the DATUM certificate, and click <b>Allow</b> if macOS asks whether Terminal may access data from other apps (that is how DATUM adds itself to PowerPoint and Excel).</li>
-          <li>Restart PowerPoint and Excel. The first time, open <b>Home › Add-ins</b> and choose <b>DATUM</b> under <i>Developer Add-ins</i>; then it has its own <b>DATUM</b> tab.</li>
-        </ol>
-      </div>
-      <div class="card">
-        <h3>Without installing anything: PowerPoint on the web, or your IT team adds it</h3>
-        <p>
-          <a href="manifest.xml" download="datum-manifest.xml">Download the add-in file</a>. In PowerPoint on the web, open <b>Home › Add-ins › More add-ins › My add-ins › Upload my add-in</b> and choose it.
-          An administrator can deploy the same file to everyone in the Microsoft 365 admin center (<b>Settings › Integrated apps › Upload custom apps</b>).
-          Without DATUM Desktop, linked charts update when you click <b>Update</b> and choose the saved workbook.
-        </p>
-      </div>
-      <p>Needs Microsoft 365 (version 2504 or later on Windows, 16.96 or later on Mac) or Office on the web. The installer ends with a checklist; run it again any time to re-check. To remove DATUM, run <code>uninstall.cmd</code> (Windows) or <code>uninstall.sh</code> (Mac) in its folder.</p>
+      </section>
 
-      <h2>How you use it</h2>
-      <ol>
-        <li><b>Pick a chart</b> in the DATUM pane, or paste cells copied from Excel.</li>
-        <li><b>Type or paste your numbers</b> in the datasheet. The preview updates as you type.</li>
-        <li><b>Format it</b>: title, number format (k, m, bn), axes, legend and colours. Click a bar to colour it.</li>
-        <li><b>Insert</b> with one click (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>). Select the chart on the slide later to change it.</li>
-        <li><b>Edit in Excel</b>: DATUM saves the data as a workbook next to your presentation and opens it. Change numbers there; the chart follows.</li>
-      </ol>
+      <section aria-labelledby="privacy-title">
+        <p class="kicker">Privacy</p>
+        <h2 id="privacy-title">Your data stays on your computer</h2>
+        <div class="privacy panel">
+          <div>
+            <h3>No cloud, no account, no telemetry</h3>
+            <p>The add-in and DATUM Desktop draw your charts and read your workbooks on your own computer. Your numbers, decks and workbooks are never sent to us.</p>
+          </div>
+          <div>
+            <h3>What goes over the network</h3>
+            <p>The installer downloads DATUM from this site and Node.js from nodejs.org, checked against its published SHA-256 list. Like every Office add-in, the pane loads Microsoft's <code>office.js</code>.</p>
+          </div>
+          <div>
+            <h3>AI agents</h3>
+            <p>If you connect an agent such as GitHub Copilot, Claude or Microsoft 365 Copilot, what it reads through DATUM goes to that agent's provider, under the provider's terms.</p>
+          </div>
+          <div>
+            <h3>This page</h3>
+            <p>No cookies and no analytics. More in the <a href="https://aqentra.ai/privacy">Aqentra AI privacy policy</a>.</p>
+          </div>
+        </div>
+      </section>
 
-      <footer>
-        Apache 2.0 · Version {VERSION} · <a href="https://github.com/RasmRo/DATUM">Source code</a> · DATUM is independent and not affiliated with Microsoft.
-      </footer>
+      <section aria-labelledby="help-title">
+        <p class="kicker">Help</p>
+        <h2 id="help-title">Questions, bugs and ideas</h2>
+        <div class="help panel">
+          <p>
+            Found a bug or have an idea for DATUM? Open an issue on GitHub; the <a href="https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md">user guide</a> covers setup and troubleshooting.
+            For anything else, our contact details are in the <a href="https://aqentra.ai/impress">legal notice</a>.
+          </p>
+          <a class="btn" href="https://github.com/RasmRo/DATUM/issues">Open an issue</a>
+        </div>
+      </section>
     </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>&copy; <span id="year">2026</span> Aqentra AI</span>
+        <nav class="legal" aria-label="Aqentra AI">
+          <a href="https://aqentra.ai/free-assets">Free Assets</a>
+          <a href="https://aqentra.ai/about">About</a>
+          <a href="https://aqentra.ai/impress">Impress</a>
+          <a href="https://aqentra.ai/privacy">Privacy Policy</a>
+        </nav>
+      </div>
+      <p class="fine">
+        DATUM {VERSION} · Apache 2.0 · <a href="https://github.com/RasmRo/DATUM">Source code</a> · DATUM is independent and not affiliated with think-cell or Microsoft.
+      </p>
+    </footer>
+
     <script>
       for (const b of document.querySelectorAll('.cmd button')) {
         b.addEventListener('click', () => {
           navigator.clipboard.writeText(b.previousElementSibling.textContent).then(() => (b.textContent = 'Copied'));
         });
       }
+      document.getElementById('year').textContent = new Date().getFullYear();
       // Served by DATUM Desktop (https://localhost): say so.
       fetch('api/status')
         .then((r) => (r.ok ? r.json() : null))

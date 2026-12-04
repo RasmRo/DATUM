@@ -43,6 +43,8 @@ function copyStatic() {
   mkdirSync(out, { recursive: true });
   for (const f of ['taskpane.html', 'taskpane.css']) cpSync(`src/addin/${f}`, `${out}/${f}`);
   cpSync('src/addin/assets', `${out}/assets`, { recursive: true });
+  // The README's chart examples, shown on the install page.
+  cpSync('docs/images/examples.svg', `${out}/assets/examples.svg`);
   if (!iconsDone) writeRibbonIcons(`${out}/assets/ribbon`);
   iconsDone = true;
   cpSync(opt.theme, `${out}/theme.json`);
