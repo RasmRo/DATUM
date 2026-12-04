@@ -69,7 +69,8 @@ export function applyLink(spec: ChartSpec, bytes: Uint8Array): ChartSpec {
  */
 export function applyTable(spec: ChartSpec, table: Table): ChartSpec {
   const link = spec.data as DataLink;
-  const data = tableToData(table, spec.type, link.transpose);
+  // Named cells (DATUM's links) keep their blank rows and columns: room for more data.
+  const data = tableToData(table, spec.type, link.transpose, Boolean(link.name));
   const before = new Map((spec.series ?? []).map((s) => [s.name, s]));
   data.series?.forEach((s) => {
     const old = before.get(s.name);

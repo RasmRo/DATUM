@@ -3,6 +3,7 @@
  * Works like a small spreadsheet: Enter moves down, Tab moves right, and
  * pasting a range copied from Excel replaces the data in one go.
  */
+import { editableNumber } from '../core/locale.ts';
 import type { ChartSpec } from '../core/types.ts';
 import { parseDelimited, parseNumber, tableToData } from '../data/table.ts';
 import { button, h } from './ui.ts';
@@ -32,15 +33,17 @@ function remover(title: string, fn: () => void, commit: Commit, enabled: boolean
  *   root: Container element; its content is replaced.
  *   spec: Current chart spec (not mutated).
  *   onChange: Receives an updated copy on every edit.
+ *   decimal: Decimal separator numbers are shown and typed with (the
+ *     presentation's number format, which starts as the computer's).
  */
-export function renderGrid(root: HTMLElement, spec: ChartSpec, onChange: (s: ChartSpec) => void): void {
+export function renderGrid(root: HTMLElement, spec: ChartSpec, onChange: (s: ChartSpec) => void, decimal = '.'): void {
   const s = structuredClone(spec);
   const commit: Commit = (rerender = false) => {
     onChange(structuredClone(s));
-    if (rerender) renderGrid(root, s, onChange);
+    if (rerender) renderGrid(root, s, onChange, decimal);
   };
   const isGantt = s.type === 'gantt';
-  const table = isGantt ? ganttTable(s, commit) : seriesTable(s, commit);
+  const table = isGantt ? ganttTable(s, commit) : seriesTable(s, commit, decimal);
 
   table.addEventListener('paste', (e) => {
     const text = e.clipboardData?.getData('text/plain') ?? '';
@@ -84,7 +87,7 @@ export function renderGrid(root: HTMLElement, spec: ChartSpec, onChange: (s: Cha
   );
 }
 
-function seriesTable(s: ChartSpec, commit: Commit): HTMLElement {
+function seriesTable(s: ChartSpec, commit: Commit, decimal: string): HTMLElement {
   const cats = s.categories ?? [];
   const series = s.series ?? [];
   const removeCat = (i: number) => () => {
@@ -132,8 +135,8 @@ function seriesTable(s: ChartSpec, commit: Commit): HTMLElement {
         h(
           'td',
           {},
-          input(v === null ? '' : String(v), (text) => {
-            se.values[j] = s.type === 'waterfall' && /^(=|e|total)$/i.test(text.trim()) ? '=' : parseNumber(text);
+          input(v === null ? '' : typeof v === 'number' ? editableNumber(v, decimal) : String(v), (text) => {
+            se.values[j] = s.type === 'waterfall' && /^(=|e|total)$/i.test(text.trim()) ? '=' : parseNumber(text, decimal);
             commit();
           }, { inputmode: 'decimal', class: 'num', 'aria-label': `${se.name}, ${cats[j]}` }),
         ),

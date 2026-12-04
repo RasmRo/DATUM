@@ -4,13 +4,13 @@
 
 <p align="center"><img src="docs/images/examples.svg" alt="DATUM chart examples" width="820"></p>
 
-- **No code needed:** pick a chart, paste numbers from Excel, style it with buttons. See the [user guide](docs/user-guide.md).
-- **Excel ↔ PowerPoint, live:** charts follow their Excel cells as you type, or the saved workbook when Excel is closed (named ranges survive inserted rows). **Send to PowerPoint** from Excel, **Edit in Excel** from PowerPoint, and per-chart automatic or on-request updates, like think-cell's data links.
-- **Updates in place:** a chart is redrawn where it is, keeping its size, position and stacking order; the rest of the slide is untouched.
-- **Everything you format daily:** titles, subtitles and source notes; number formats (k/m/bn, decimals, prefix/suffix, negatives in parentheses); each axis part on or off with fixed min/max; legend position; per-bar colours; CAGR, difference arrows and target lines.
+- **No code needed:** a DATUM tab in PowerPoint and Excel, numbers pasted from Excel, and a click on any part of a chart to change it. See the [user guide](docs/user-guide.md).
+- **Excel ↔ PowerPoint, live:** charts follow their own block of Excel cells as you type, or the saved workbook when Excel is closed, so one sheet can feed many charts (named ranges survive inserted rows). **Copy chart** in Excel and <kbd>Ctrl</kbd>+<kbd>V</kbd> in PowerPoint, **Edit in Excel** from PowerPoint, and per-chart automatic or on-request updates, like think-cell's data links. Linked cells get a frame that shows the title, category, series and value cells; drag it to change the cells, delete it to unlink.
+- **Updates in place:** only the shapes that change are touched, keeping the chart's size, position and stacking order; the rest of the slide is untouched.
+- **Everything you format daily:** titles, subtitles and source notes; number formats (k/m/bn, decimals, prefix/suffix, negatives in parentheses); each axis part on or off with fixed min/max, log scales, axis breaks and a secondary axis; legends anywhere, in rows or columns, or series named beside them; per-bar colours; single totals and labels deleted; CAGR, difference and step arrows and target lines; your own default design per chart type.
 - **Native output:** charts are grouped PowerPoint shapes, so they look right everywhere, even without DATUM installed.
 - **Corporate themes:** fonts, palette and number format live in one JSON file. Change it and every chart follows.
-- **Agent-native:** the chart spec is plain JSON stored inside the deck. Agents edit it with the `datum` CLI or the built-in MCP server, locally.
+- **Agent-native:** the chart spec is plain JSON stored inside the deck. Agents edit it with the `datum` CLI or the built-in MCP server, locally: data (written back to linked Excel cells), styles, themes and default designs, checking their work as a picture. Microsoft 365 Copilot uses the same actions through a Copilot agent (preview).
 - **Simple:** one-line install per user, no admin rights. One add-in, one CLI and two runtime dependencies. No cloud service, account or telemetry: the helper that links Excel and PowerPoint runs on your own computer.
 
 ## How it works
@@ -22,7 +22,7 @@
 └───────────────────┬────────────────────┘     └───────────┬────────────┘
                     └─ DATUM Desktop (https://localhost) ──┘
                        serves the pane · relays live cells as you type
-                       watches saved workbooks · Send to PowerPoint
+                       watches saved workbooks · Copy chart (Ctrl+V)
 
 Excel / CSV ──► chart spec (JSON) ──► layout engine ──► native shapes in the .pptx
 theme.json  ──► theme      (JSON) ──┘        ▲
@@ -51,7 +51,7 @@ Or download [`datum-desktop.zip`](https://rasmro.github.io/DATUM/datum-desktop.z
 2. creates a certificate for `https://localhost` and asks you to trust it (one confirmation dialog);
 3. adds the DATUM add-in to PowerPoint and Excel, and starts DATUM Desktop now and at every sign-in.
 
-The installer ends with a checklist (lines marked **FIX** say what to do). Restart PowerPoint and Excel, then click **Home › DATUM › Charts** (if it isn't there yet: **Home › Add-ins › Developer Add-ins › DATUM**, once). Pick a chart type (or paste cells from Excel) and press **Insert chart**. The [user guide](docs/user-guide.md) walks through everything, including the Excel link. To remove DATUM, run `uninstall.cmd` or `uninstall.sh` in the same folder.
+The installer ends with a checklist (lines marked **FIX** say what to do). Restart PowerPoint and Excel, then use the **DATUM** tab (if it isn't there yet: **Home › Add-ins › Developer Add-ins › DATUM**, once). **New chart** puts a chart on the slide; type or paste your numbers and it follows. The [user guide](docs/user-guide.md) walks through everything, including the Excel link. To remove DATUM, run `uninstall.cmd` or `uninstall.sh` in the same folder.
 
 **PowerPoint on the web, or deployed by IT:** the install page ([rasmro.github.io/DATUM](https://rasmro.github.io/DATUM/)) also offers the add-in file on its own. Upload it under **Home › Add-ins › More add-ins › My add-ins › Upload my add-in**, or deploy it to everyone in the **Microsoft 365 admin center › Settings › Integrated apps**. Without DATUM Desktop, linked charts update on **Update** after saving the workbook, instead of live.
 
@@ -76,7 +76,9 @@ Run `npx datum-charts --help` for all commands. Close the deck in PowerPoint bef
 
 ### With AI agents
 
-DATUM runs as a local MCP server: the agent starts it on your machine, and nothing is hosted.
+DATUM runs as a local MCP server: the agent starts it on your machine, and nothing is hosted. The DATUM Desktop installer adds it to VS Code (GitHub Copilot) and Claude Desktop by itself. With DATUM Desktop running, agents work on the presentation open in PowerPoint: they list charts, read and change the selected one ("this chart"), insert charts and take the user to them, and the slide changes at once. Without `deck`, tools use the open presentation; with a path, they change the file.
+
+To add it by hand:
 
 ```jsonc
 // VS Code / GitHub Copilot: .vscode/mcp.json
@@ -87,6 +89,8 @@ DATUM runs as a local MCP server: the agent starts it on your machine, and nothi
 ```
 
 You can also skip MCP: agents can call the CLI, or edit one JSON file (`datum export deck.pptx -o deck.json`, edit, then `datum apply deck.pptx deck.json`). See [AGENTS.md](AGENTS.md).
+
+**Microsoft 365 Copilot (preview):** DATUM Desktop serves a Copilot agent package at `https://localhost:32886/copilot.zip` (unified manifest, declarative agent and Office add-in actions that the DATUM pane carries out). Upload it as a custom app in a Microsoft 365 tenant with Copilot; see the [user guide](docs/user-guide.md#microsoft-365-copilot-in-powerpoint-preview).
 
 ## Chart spec
 
@@ -159,7 +163,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for structure, style and commit conventio
 
 Early (0.x) release. Known limitations:
 
-- **Pie and area charts** are updated by replacing their slide with an identical copy, because PowerPoint's add-in interface has no free-form shapes. Slide content, notes and layout are kept, but undo treats it as a slide change. All other charts are redrawn in place.
+- **Area charts** (and pie charts in Office versions without PowerPointApi 1.10) are updated by replacing their slide with an identical copy, because PowerPoint's add-in interface has no free-form shapes. Slide content, notes and layout are kept, but undo treats it as a slide change, so they wait for **Update** instead of following Excel live. All other charts are redrawn in place.
+- **Element menus** open in the pane's chart preview: PowerPoint doesn't let add-ins extend the right-click menu of shapes on a slide.
 - **Without DATUM Desktop** (PowerPoint on the web, or the add-in file alone), Excel and PowerPoint can't talk directly: links update from the saved workbook when you click Update, and DATUM may ask you to pick the workbook.
 - **Installer prompts:** the scripts are not code-signed yet, so Windows may show an "unknown publisher" warning for `install.cmd` and macOS blocks a double-clicked `install.command` (use the Terminal command instead). The localhost certificate needs one confirmation.
 - The CLI cannot write to a deck that is open in PowerPoint.

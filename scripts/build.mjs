@@ -20,6 +20,7 @@ import { extname, join, normalize } from 'node:path';
 import { parseArgs } from 'node:util';
 import * as esbuild from 'esbuild';
 import { zipSync } from 'fflate';
+import { writeAppIcons, writeRibbonIcons } from './icons.mjs';
 
 const { values: opt } = parseArgs({
   options: {
@@ -35,11 +36,18 @@ const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const define = { __VERSION__: JSON.stringify(version) };
 const out = 'dist/addin';
 
-/** Copies static add-in files and renders the manifest for `base`. */
+let iconsDone = false;
+
+/** Copies static add-in files, draws the ribbon icons and renders the manifest for `base`. */
 function copyStatic() {
   mkdirSync(out, { recursive: true });
   for (const f of ['taskpane.html', 'taskpane.css']) cpSync(`src/addin/${f}`, `${out}/${f}`);
   cpSync('src/addin/assets', `${out}/assets`, { recursive: true });
+  if (!iconsDone) {
+    writeRibbonIcons(`${out}/assets/ribbon`);
+    writeAppIcons(`${out}/assets`);
+  }
+  iconsDone = true;
   cpSync(opt.theme, `${out}/theme.json`);
   for (const f of ['index.html', 'manifest.xml']) writeFileSync(`${out}/${f}`, render(readFileSync(`src/addin/${f}`, 'utf8')));
 }

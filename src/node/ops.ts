@@ -7,7 +7,8 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { layout } from '../charts/index.ts';
-import { normalizeSpec } from '../core/spec.ts';
+import { applyDesign, polish } from '../core/design.ts';
+import { normalizeSpec, summarize } from '../core/spec.ts';
 import type { ChartSpec, ChartType, DataLink, DeepPartial, Theme } from '../core/types.ts';
 import { applyLink, rangeName, readTable } from '../data/source.ts';
 import { specToTable, tableToData, toDelimited } from '../data/table.ts';
@@ -68,13 +69,6 @@ export function listCharts(path: string): Array<{ id: string; slide: number; typ
     .map(({ id, slide, spec }) => ({ id, slide, type: spec.type, summary: summarize(spec) }));
 }
 
-function summarize(spec: ChartSpec): string {
-  if (spec.type === 'gantt') return `${spec.tasks?.length ?? 0} tasks`;
-  const cats = spec.categories ?? [];
-  const names = (spec.series ?? []).map((s) => s.name).join(', ');
-  return `${spec.variant ? `${spec.variant} ` : ''}${cats.length} categories (${cats[0]} … ${cats[cats.length - 1]}); series: ${names}`;
-}
-
 /** Returns one chart's spec. */
 export function getChart(path: string, id: string): ChartRef {
   const ref = openDeck(path).chart(id);
@@ -88,16 +82,21 @@ export function getChart(path: string, id: string): ChartRef {
  * Args:
  *   path: Deck path; created if missing.
  *   spec: Chart spec; an existing `id` updates that chart in place.
- *   opts: `slide` for the target slide of a new chart, `title` for a new slide.
+ *   opts: `slide` for the target slide of a new chart, `title` for a new
+ *     slide, `polish` to choose good looks for what a new chart leaves open
+ *     (agents' charts). A new chart starts with the deck's saved design.
  *
  * Returns:
  *   The stored chart reference.
  */
-export function setChart(path: string, spec: ChartSpec, opts: { slide?: number; title?: string } = {}): ChartRef {
+export function setChart(path: string, spec: ChartSpec, opts: { slide?: number; title?: string; polish?: boolean } = {}): ChartRef {
   const deck = existsSync(path) ? openDeck(path) : Deck.create();
   let slide = opts.slide;
   const exists = spec.id && deck.chart(spec.id);
   if (!slide && !exists) slide = deck.addSlide(opts.title);
+  // A new chart starts with the deck's saved design for its kind.
+  if (!exists) spec = applyDesign(spec, deck.theme);
+  if (!exists && opts.polish) spec = polish(spec);
   const linked = spec.data ? applyLink(spec, readLinked(path, spec.data.source)) : spec;
   const ref = deck.upsertChart(linked, slide);
   saveDeck(path, deck);
@@ -241,16 +240,40 @@ export function exportData(path: string, id: string, out: string, link = true): 
   const deck = openDeck(path);
   const ref = deck.chart(id);
   if (!ref) throw new Error(`No chart with id "${id}" in ${path}`);
-  const table = specToTable(ref.spec);
-  const excel = /\.xlsx$/i.test(out);
-  const name = excel ? rangeName(id) : undefined;
-  if (excel) writeFileSync(out, writeXlsx([{ name: 'Data', rows: table }], { [name!]: { sheet: 'Data', range: tableRange(table) } }));
-  else writeFileSync(out, `\ufeff${toDelimited(table, ',')}\r\n`);
+  const { name } = writeData(ref.spec, out);
   if (link) {
-    const source = relative(dirname(resolve(path)), resolve(out)).split(sep).join('/');
-    deck.upsertChart({ ...ref.spec, data: { source, name, updated: new Date().toISOString() } });
+    deck.upsertChart({ ...ref.spec, data: linkTo(out, name, path) });
     saveDeck(path, deck);
   }
   return { file: out, name };
+}
+
+/**
+ * Writes a chart's data to an .xlsx (as the named range `DATUM_<id>`) or .csv file.
+ *
+ * Returns:
+ *   The named range, for Excel.
+ */
+export function writeData(spec: ChartSpec, out: string): { name?: string } {
+  const table = specToTable(spec);
+  const excel = /\.xlsx$/i.test(out);
+  const name = excel ? rangeName(spec.id!) : undefined;
+  if (excel) writeFileSync(out, writeXlsx([{ name: 'Data', rows: table }], { [name!]: { sheet: 'Data', range: tableRange(table) } }));
+  else writeFileSync(out, `\ufeff${toDelimited(table, ',')}\r\n`);
+  return { name };
+}
+
+/**
+ * A data link to a written file: relative to the deck when its folder is
+ * known, so the two can move together.
+ *
+ * Args:
+ *   out: The data file.
+ *   name: Its named range (Excel).
+ *   deck: The deck's local path, if known.
+ */
+export function linkTo(out: string, name: string | undefined, deck?: string | null): DataLink {
+  const source = deck ? relative(dirname(resolve(deck)), resolve(out)).split(sep).join('/') : resolve(out);
+  return { source, name, updated: new Date().toISOString() };
 }
 

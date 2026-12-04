@@ -131,3 +131,37 @@ test('combination chart: a line series over columns', () => {
   assert.ok(texts(spec).includes('4') && texts(spec).includes('8'));
   assert.throws(() => normalizeSpec({ ...spec, series: [{ name: 'x', values: [1, 2, 3], type: 'area' as 'line' }] }), /type must be bar or line/);
 });
+
+test('axis titles take their own space; every element says what it is', () => {
+  const base: ChartSpec = { type: 'bar', categories: ['a', 'b'], series: [{ name: 's', values: [1, 2] }], axis: { value: true }, decorations: [{ type: 'cagr', from: 0, to: 1 }] };
+  const spec = { ...base, title: 'Revenue', axis: { value: true, title: 'EUR m', categoryTitle: 'Year' } };
+  const scene = layout(spec);
+  const node = (text: string) => scene.nodes.find((n) => n.kind === 'text' && n.text === text)!;
+  assert.deepEqual([node('EUR m').role, node('EUR m').index, node('Year').role, node('Year').index], ['axis-title', 0, 'axis-title', 1]);
+  // Value title above the plot, below the chart title; category title at the bottom.
+  const y = (text: string) => (node(text) as { y: number }).y;
+  assert.ok(y('Revenue') < y('EUR m') && y('EUR m') < y('a') && y('a') < y('Year'));
+  // The bars get shorter to make room.
+  const tallest = (s: ChartSpec) => Math.max(...layout(s).nodes.flatMap((n) => (n.kind === 'rect' && n.ref ? [n.h] : [])));
+  assert.ok(tallest(spec) < tallest({ ...base, title: 'Revenue' }));
+  const roles = new Set(scene.nodes.map((n) => n.role));
+  for (const r of ['title', 'axis-title', 'value-axis', 'category-axis', 'gridline', 'baseline', 'label', 'decoration']) assert.ok(roles.has(r as never), r);
+  assert.equal(node('a').index, 0);
+  // The preview's SVG carries the same hints for the click menus.
+  const svg = toSvg(scene);
+  assert.match(svg, /<text [^>]*data-role="axis-title" data-i="0"[^>]*>EUR m</);
+  assert.match(svg, /<rect [^>]*data-s="0" data-p="1"/);
+  assert.match(svg, /data-role="decoration" data-i="0"/);
+  // Horizontal bars swap them: categories on the left (title on top), values below.
+  const bars = layout({ ...spec, orientation: 'horizontal', decorations: undefined });
+  const hy = (text: string) => (bars.nodes.find((n) => n.kind === 'text' && n.text === text) as { y: number }).y;
+  assert.ok(hy('Year') < hy('EUR m'));
+});
+
+test('pie slices carry their geometry for native shapes', () => {
+  const pie = layout({ type: 'pie', variant: 'doughnut', categories: ['x', 'y'], series: [{ name: 's', values: [3, 1] }] });
+  const wedges = pie.nodes.flatMap((n) => (n.kind === 'path' && n.wedge ? [n.wedge] : []));
+  assert.equal(wedges.length, 2);
+  assert.ok(Math.abs(wedges[0].a1 - 1.5 * Math.PI) < 1e-9 && wedges[1].a0 === wedges[0].a1);
+  assert.ok(wedges[0].inner > 0 && wedges[0].inner < wedges[0].r);
+});

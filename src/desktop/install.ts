@@ -6,7 +6,8 @@
  *   1. creates a certificate for https://localhost and asks the OS to trust it
  *      (Windows and macOS show a confirmation dialog);
  *   2. registers the add-in with PowerPoint and Excel (Windows: the WEF
- *      Developer registry key; macOS: the Office "wef" folders);
+ *      Developer registry key, and for the Microsoft Store version of Office
+ *      also its own copy of that key; macOS: the Office "wef" folders);
  *   3. starts DATUM Desktop now and at every sign-in (Windows: Run key with a
  *      windowless launcher; macOS: a LaunchAgent).
  * `datum uninstall` reverses all of it.
@@ -17,11 +18,15 @@ import { get } from 'node:https';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { newAgentKey, removeAgentKey, writeAgentKey } from './agent.ts';
+import { type AgentSetup, agentsWithDatum, registerAgents, unregisterAgents } from './agent-apps.ts';
 import { type CertPair, createCert, needsRenewal, thumbprint } from './cert.ts';
 import { DESKTOP_ID, renderManifest } from './manifest.ts';
+import { type StoreOffice, type StoreRequest, storeOffice } from './office-store.ts';
+import { appDir } from './paths.ts';
 import { DEFAULT_PORT, startServer } from './server.ts';
 
-export { DEFAULT_PORT };
+export { appDir, DEFAULT_PORT };
 
 const LABEL = 'io.github.rasmro.datum';
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
@@ -34,12 +39,6 @@ const APPS = [
 const isWin = process.platform === 'win32';
 const isMac = process.platform === 'darwin';
 
-/** Where DATUM Desktop keeps its certificate, manifest and log. */
-export function appDir(): string {
-  if (isWin) return join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'DATUM');
-  if (isMac) return join(homedir(), 'Library', 'Application Support', 'DATUM');
-  return join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'datum');
-}
 
 /** The running program's files: the script, the task pane and the manifest template. */
 export interface Package {
@@ -128,15 +127,21 @@ const macPaths = (id: string) => {
   return { container, file: join(container, 'Data', 'Documents', 'wef', 'datum-desktop.manifest.xml') };
 };
 
+/** DATUM's value in the Microsoft Store Office's own copy of the WEF Developer key (Windows). */
+const inStoreOffice = (action: StoreRequest['action'], manifest?: string) => storeOffice({ action, value: `${WEF_KEY}\\${DESKTOP_ID}`, manifest, dir: appDir() });
+
 /**
  * Registers the add-in with PowerPoint and Excel.
  *
  * Returns:
  *   The apps it was registered with.
  */
-function register(manifest: string, log: (s: string) => void): string[] {
+async function register(manifest: string, log: (s: string) => void): Promise<string[]> {
   if (isWin) {
     execFileSync('reg', ['add', WEF_KEY, '/v', DESKTOP_ID, '/t', 'REG_SZ', '/d', manifest, '/f'], { stdio: 'ignore' });
+    // The Microsoft Store version doesn't see the key above: register there too.
+    const store = await inStoreOffice('add', manifest);
+    if (store?.error) log(`Could not add DATUM to the Microsoft Store version of Office: ${store.error}`);
     return APPS.map((a) => a.name);
   }
   if (!isMac) return [];
@@ -159,25 +164,33 @@ function register(manifest: string, log: (s: string) => void): string[] {
   return done;
 }
 
-function unregister(): void {
-  if (isWin) spawnSync('reg', ['delete', WEF_KEY, '/v', DESKTOP_ID, '/f'], { stdio: 'ignore' });
+async function unregister(): Promise<void> {
+  if (isWin) {
+    spawnSync('reg', ['delete', WEF_KEY, '/v', DESKTOP_ID, '/f'], { stdio: 'ignore' });
+    await inStoreOffice('remove');
+  }
   if (isMac) APPS.forEach((a) => rmSync(macPaths(a.id).file, { force: true }));
 }
 
+/** Whether the Microsoft Store version of Office is known to lack DATUM. */
+const storeLacksDatum = (store: StoreOffice | null) => Boolean(store && !store.error && !store.manifest);
+
 /** The apps the add-in is registered with. */
-function registered(): string[] {
-  if (isWin) return addinFiles().length ? APPS.map((a) => a.name) : [];
+function registered(store: StoreOffice | null): string[] {
+  if (isWin) return registryFile() && !storeLacksDatum(store) ? APPS.map((a) => a.name) : [];
   if (isMac) return APPS.filter((a) => existsSync(macPaths(a.id).file)).map((a) => a.name);
   return [];
 }
 
-/** The add-in files Office reads: the one in the registry (Windows), the copies in the apps (macOS). */
-function addinFiles(): string[] {
-  if (isWin) {
-    const r = spawnSync('reg', ['query', WEF_KEY, '/v', DESKTOP_ID], { encoding: 'utf8' });
-    const path = r.status === 0 ? /REG_SZ\s+(.+?)\s*$/m.exec(r.stdout)?.[1] : undefined;
-    return path ? [path] : [];
-  }
+/** The add-in file named in the WEF Developer key (Windows). */
+function registryFile(): string | undefined {
+  const r = spawnSync('reg', ['query', WEF_KEY, '/v', DESKTOP_ID], { encoding: 'utf8' });
+  return r.status === 0 ? /REG_SZ\s+(.+?)\s*$/m.exec(r.stdout)?.[1] : undefined;
+}
+
+/** The add-in files Office reads: the ones in the registry (Windows, also the Store version's own copy), the copies in the apps (macOS). */
+function addinFiles(store: StoreOffice | null): string[] {
+  if (isWin) return [...new Set([registryFile(), store?.manifest].filter((p): p is string => Boolean(p)))];
   return isMac ? APPS.map((a) => macPaths(a.id).file).filter((f) => existsSync(f)) : [];
 }
 
@@ -195,8 +208,13 @@ export interface Office {
   path?: string;
 }
 
-/** Finds out how Office is installed (Windows), or null when there's no desktop PowerPoint. */
-function findOffice(): Office | null {
+/**
+ * Finds out how Office is installed (Windows), or null when there's no desktop PowerPoint.
+ *
+ * Args:
+ *   store: The Microsoft Store version, if `storeOffice` found it.
+ */
+function findOffice(store: StoreOffice | null): Office | null {
   if (!isWin) return null;
   const query = (key: string, value?: string) => {
     const r = spawnSync('reg', ['query', key, ...(value ? ['/v', value] : ['/ve'])], { encoding: 'utf8' });
@@ -204,10 +222,7 @@ function findOffice(): Office | null {
   };
   const version = query('HKLM\\SOFTWARE\\Microsoft\\Office\\ClickToRun\\Configuration', 'VersionToReport');
   if (version) return { kind: 'click-to-run', version };
-  // The Microsoft Store version is an app package with its own copy of the registry.
-  const appx = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', "Get-AppxPackage -Name 'Microsoft.Office.Desktop*' | Select-Object -First 1 -ExpandProperty Version"], { encoding: 'utf8', windowsHide: true });
-  const store = appx.status === 0 ? appx.stdout.trim() : '';
-  if (store) return { kind: 'store', version: store };
+  if (store) return { kind: 'store', version: store.version };
   const path = query('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\powerpnt.exe');
   return path ? { kind: 'other', path } : null;
 }
@@ -339,18 +354,20 @@ export async function install(opts: InstallOptions): Promise<Status & { next: st
 
   const manifest = join(appDir(), 'manifest.xml');
   writeFileSync(manifest, addinXml(port, opts.version));
-  register(manifest, opts.log);
+  await register(manifest, opts.log);
 
   await stop(port);
   enableAutostart(pkg.script, port);
   start(pkg.script, port);
   for (let i = 0; i < 50 && !(await running(port)); i++) await sleep(200);
+  // AI agents (Copilot in VS Code, Claude Desktop) get DATUM's tools.
+  const agents = registerAgents(process.execPath, [pkg.script, 'mcp']);
 
   return {
-    ...(await status(port, opts.version)),
+    ...(await status(port, opts.version, agents)),
     next:
       isWin || isMac
-        ? 'Restart PowerPoint and Excel: DATUM is on the Home tab. If it is not, choose Home › Add-ins and pick DATUM under Developer Add-ins (once per app).'
+        ? 'Restart PowerPoint and Excel: DATUM has its own DATUM tab. If it is not there, choose Home › Add-ins and pick DATUM under Developer Add-ins (once per app).'
         : `Office desktop is not available on Linux; open https://localhost:${port}/ in a browser.`,
   };
 }
@@ -359,7 +376,8 @@ export async function install(opts: InstallOptions): Promise<Status & { next: st
 export async function uninstall(port = DEFAULT_PORT): Promise<{ removed: boolean; folder: string; note: string }> {
   await stop(port);
   disableAutostart();
-  unregister();
+  await unregister();
+  unregisterAgents();
   const f = certFiles();
   if (existsSync(f.cert)) untrust(readFileSync(f.cert, 'utf8'));
   rmSync(dirname(f.cert), { recursive: true, force: true });
@@ -395,16 +413,18 @@ export interface Status {
  * Args:
  *   port: Port DATUM Desktop was installed with.
  *   version: Version of this DATUM, to spot an outdated add-in file.
+ *   agents: What the installer just did for AI agents, if it ran.
  *
  * Returns:
  *   The status, with `checks` naming each problem and its fix.
  */
-export async function status(port = DEFAULT_PORT, version = 'dev'): Promise<Status> {
+export async function status(port = DEFAULT_PORT, version = 'dev', agents?: AgentSetup[]): Promise<Status> {
   const f = certFiles();
   const up = await running(port);
   const cert = existsSync(f.cert) ? trusted() : false;
-  const apps = registered();
-  const files = addinFiles();
+  const store = await inStoreOffice('query');
+  const apps = registered(store);
+  const files = addinFiles(store);
   let expected: string | null = null;
   try {
     expected = addinXml(port, version);
@@ -413,7 +433,7 @@ export async function status(port = DEFAULT_PORT, version = 'dev'): Promise<Stat
   }
   const current = files.length > 0 && files.every((p) => existsSync(p) && (expected === null || readFileSync(p, 'utf8') === expected));
   const autostart = isWin ? spawnSync('reg', ['query', RUN_KEY, '/v', 'DATUM Desktop'], { stdio: 'ignore' }).status === 0 : isMac && existsSync(plistPath());
-  const office = findOffice();
+  const office = findOffice(store);
   const policies = addinPolicies();
 
   const checks: Check[] = [];
@@ -425,21 +445,27 @@ export async function status(port = DEFAULT_PORT, version = 'dev'): Promise<Stat
     check(
       current && !missing.length,
       'The add-in is registered with PowerPoint and Excel.',
-      !apps.length
-        ? 'The add-in is not registered with PowerPoint and Excel. Run the installer again.'
-        : !current
-          ? 'The add-in file Office reads is missing or out of date. Run the installer again.'
-          : `${missing.join(' and ')} has no DATUM yet: open it once, then run the installer again.`,
+      storeLacksDatum(store)
+        ? 'The add-in is not registered in the Microsoft Store version of Office, which keeps its own copy of the Office settings. Run the installer again.'
+        : !apps.length
+          ? 'The add-in is not registered with PowerPoint and Excel. Run the installer again.'
+          : !current
+            ? 'The add-in file Office reads is missing or out of date. Run the installer again.'
+            : `${missing.join(' and ')} has no DATUM yet: open it once, then run the installer again.`,
     );
     check(autostart, 'DATUM Desktop starts when you sign in.', 'DATUM Desktop does not start when you sign in. Run the installer again.');
   }
   if (isWin) {
     if (office?.kind === 'click-to-run') checks.push({ level: 'ok', text: `Microsoft 365 / Office ${office.version} is installed.` });
-    else if (office?.kind === 'store') checks.push({ level: 'warning', text: `Office is the Microsoft Store version (${office.version}). It keeps its own copy of Office settings, so it may not see DATUM.` });
+    else if (office?.kind === 'store' && store?.error) checks.push({ level: 'warning', text: `Office is the Microsoft Store version (${office.version}), which keeps its own copy of the Office settings, and DATUM could not check them: ${store.error}` });
+    else if (office?.kind === 'store') checks.push({ level: 'ok', text: `Office is the Microsoft Store version (${office.version}).` });
     else if (office) checks.push({ level: 'warning', text: `PowerPoint is at ${office.path}, but Microsoft 365 was not found. DATUM needs Microsoft 365 or Office 2021 or later.` });
     else checks.push({ level: 'warning', text: 'No desktop PowerPoint found. For PowerPoint in the browser, see "Without installing anything" in the user guide.' });
     if (policies.length) checks.push({ level: 'warning', text: `Your organisation sets Office add-in policies (${policies.join(', ')}). If DATUM does not show up, ask IT to allow sideloaded add-ins.` });
   }
+  for (const a of agents ?? []) if (!a.done) checks.push({ level: 'warning', text: a.note! });
+  const withDatum = agentsWithDatum();
+  if (withDatum.length) checks.push({ level: 'ok', text: `AI agents can work on your charts in ${withDatum.join(' and ')} (restart them once).` });
 
   return {
     folder: appDir(),
@@ -492,10 +518,16 @@ export async function serve(port: number, version: string): Promise<void> {
     }
   };
   if (fresh) log('New certificate created; run "datum install" to trust it.');
-  const server = await startServer({ port, root: pkg.root, tls: pair, version, manifest: readFileSync(pkg.template, 'utf8'), log }).catch((e: NodeJS.ErrnoException) => {
+  const agentKey = newAgentKey();
+  const server = await startServer({ port, root: pkg.root, tls: pair, version, manifest: readFileSync(pkg.template, 'utf8'), log, agentKey }).catch((e: NodeJS.ErrnoException) => {
     throw new Error(e.code === 'EADDRINUSE' ? `Port ${port} is in use (is DATUM Desktop already running?)` : e.message);
   });
-  const quit = () => void server.close().then(() => process.exit(0));
+  // Only once listening: a second DATUM Desktop that failed to start must not replace the key.
+  writeAgentKey(port, agentKey);
+  const quit = () => {
+    removeAgentKey();
+    void server.close().then(() => process.exit(0));
+  };
   process.on('SIGINT', quit);
   process.on('SIGTERM', quit);
 }

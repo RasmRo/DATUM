@@ -64,21 +64,27 @@ export function parseDelimited(text: string, delimiter?: string): Table {
  *
  * Args:
  *   v: Cell value.
+ *   decimal: The decimal separator the user types with (`,` in Germany),
+ *     which settles `1,234` and `1.234`; guessed when left out.
  *
  * Returns:
  *   The number, or null if the cell is empty or not numeric.
  */
-export function parseNumber(v: string | number | null | undefined): number | null {
+export function parseNumber(v: string | number | null | undefined, decimal?: string): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   if (!v) return null;
-  let s = v.trim().replace(/−/g, '-').replace(/[\s$€£¥]/g, '');
+  let s = v.trim().replace(/−/g, '-').replace(/[\s$€£¥']/g, '');
   const negative = /^\(.*\)$/.test(s);
   if (negative) s = s.slice(1, -1);
   const percent = s.endsWith('%');
   if (percent) s = s.slice(0, -1);
   const lastDot = s.lastIndexOf('.');
   const lastComma = s.lastIndexOf(',');
-  if (lastComma > lastDot) {
+  if (decimal === ',' || decimal === '.') {
+    const other = decimal === ',' ? /\./g : /,/g;
+    s = s.replace(other, '');
+    if (decimal === ',') s = s.replace(',', '.');
+  } else if (lastComma > lastDot) {
     // Comma is the decimal separator unless it groups thousands (e.g. `1,234`).
     s = /^-?\d{1,3}(,\d{3})+$/.test(s) && lastDot < 0 ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.');
   } else s = s.replace(/,/g, '');
@@ -94,13 +100,25 @@ export function parseNumber(v: string | number | null | undefined): number | nul
  *   table: Grid with categories in the header row and one series per row.
  *   type: Chart type; Gantt tables are read as task lists.
  *   transpose: Treat columns as series instead of rows.
+ *   keep: Linked cells (a named block): blank rows and columns inside or
+ *     after the data stay, as series and categories without a name or
+ *     values, so a frame dragged larger shows room for more data. Otherwise
+ *     they are dropped.
  *
  * Returns:
- *   `{categories, series}` or, for Gantt, `{tasks}`.
+ *   `{categories, series}` or, for Gantt, `{tasks}`; `title` from a title
+ *   row above the data.
  */
-export function tableToData(table: Table, type: ChartType, transpose = false): Pick<ChartSpec, 'categories' | 'series' | 'tasks'> {
+export function tableToData(table: Table, type: ChartType, transpose = false, keep = false): Pick<ChartSpec, 'categories' | 'series' | 'tasks' | 'title'> {
   if (type === 'gantt') return { tasks: tableToTasks(table) };
-  const grid = transpose ? table[0].map((_, c) => table.map((r) => r[c] ?? null)) : table;
+  const b = blockOf(table, keep);
+  if (!b.rows.length) return { categories: [], series: [] };
+  const title = b.titles
+    .map((i) => String(table[i][b.cols[0]] ?? '').trim())
+    .filter(Boolean)
+    .pop();
+  const trimmed = b.rows.map((i) => b.cols.map((c) => table[i][c] ?? null));
+  const grid = transpose ? trimmed[0].map((_, c) => trimmed.map((r) => r[c] ?? null)) : trimmed;
   const [header, ...rows] = grid;
   const categories = header.slice(1).map((c) => String(c ?? ''));
   const series: Series[] = rows.map((r) => ({
@@ -111,8 +129,41 @@ export function tableToData(table: Table, type: ChartType, transpose = false): P
       return parseNumber(cell);
     }),
   }));
-  return { categories, series };
+  return title ? { title, categories, series } : { categories, series };
 }
+
+const filled = (c: string | number | null | undefined) => c !== null && c !== undefined && String(c).trim() !== '';
+
+/** Where the parts of a block of cells are: title rows, data rows (header first) and the columns used (names first). */
+interface Block {
+  titles: number[];
+  rows: number[];
+  cols: number[];
+}
+
+/**
+ * Finds what is chart data in a selected block: title rows above the header
+ * (text in the first cell only) are the title. Without `keep`, empty rows
+ * and columns are dropped; with it, only those before the data are, and the
+ * rest of the block counts (room for more data).
+ */
+function blockOf(table: Table, keep: boolean): Block {
+  const content = table.map((_, i) => i).filter((i) => table[i].some(filled));
+  if (!content.length) return { titles: [], rows: [], cols: [] };
+  const width = Math.max(0, ...table.map((r) => r.length));
+  const first = keep ? Math.min(...content.map((i) => table[i].findIndex(filled))) : 0;
+  const t = titleRows(content.map((i) => table[i].slice(first))).length;
+  const titles = content.slice(0, t);
+  if (keep) {
+    const start = content[t] ?? table.length;
+    return { titles, rows: range(start, table.length), cols: range(first, width) };
+  }
+  const rows = content.slice(t);
+  const cols = range(0, width).filter((c) => c === 0 || rows.some((i) => filled(table[i][c])));
+  return { titles, rows, cols };
+}
+
+const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
 function tableToTasks(table: Table): Task[] {
   const rows = toDate(table[0]?.[1]) ? table : table.slice(1);
@@ -127,10 +178,20 @@ function tableToTasks(table: Table): Task[] {
     });
 }
 
+/** Whether `1/3/2026` is the 1st of March here (UK, France) rather than January 3rd (US). */
+const DAY_FIRST = (() => {
+  try {
+    return new Intl.DateTimeFormat().formatToParts(new Date(2020, 11, 31))[0]?.type === 'day';
+  } catch {
+    return false;
+  }
+})();
+
 /**
  * Normalises a date cell to `YYYY-MM-DD`.
  *
- * Accepts ISO dates, `DD.MM.YYYY`, `MM/DD/YYYY` and Excel serial numbers.
+ * Accepts ISO dates, `DD.MM.YYYY`, `D/M/YYYY` or `M/D/YYYY` (whichever the
+ * day or this computer's date format says) and Excel serial numbers.
  */
 function toDate(v: string | number | null | undefined): string | undefined {
   if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + v * 86_400_000).toISOString().slice(0, 10);
@@ -141,8 +202,59 @@ function toDate(v: string | number | null | undefined): string | undefined {
   m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s);
   if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
   m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
-  if (m) return `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+  if (m) {
+    const dayFirst = Number(m[1]) > 12 || (Number(m[2]) <= 12 && DAY_FIRST);
+    const [d, mo] = dayFirst ? [m[1], m[2]] : [m[2], m[1]];
+    return `${m[3]}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  }
   return undefined;
+}
+
+/**
+ * The title rows at the top of a block: text in the first cell only, above
+ * a row with data. The last one is the chart's title.
+ *
+ * Args:
+ *   rows: The block's rows that have content.
+ */
+function titleRows(rows: Table): Table {
+  let n = 0;
+  while (rows.length - n > 2 && filled(rows[n][0]) && !rows[n].slice(1).some(filled) && rows[n + 1].slice(1).some(filled)) n++;
+  return rows.slice(0, n);
+}
+
+/** What a linked cell is to its chart, for the frame DATUM draws around linked cells in Excel. */
+export type CellRole = 'title' | 'category' | 'series' | 'value' | null;
+
+/**
+ * Tells what each cell of a block is to its chart: the title, a category
+ * (column name), a series name or a value. The corner cell is null, and so
+ * are empty rows and columns (all of them, or with `keep` only those before
+ * the data: see `tableToData`).
+ *
+ * Args:
+ *   table: The block as in the workbook (not trimmed).
+ *   type: Chart type (Gantt reads task rows).
+ *   transpose: Series in columns.
+ *   keep: Linked cells: blank rows and columns after the data count too.
+ *
+ * Returns:
+ *   One role per cell, the shape of `table`.
+ */
+export function cellRoles(table: Table, type: ChartType, transpose = false, keep = false): CellRole[][] {
+  const out: CellRole[][] = table.map((r) => r.map(() => null));
+  const found = blockOf(table, keep);
+  // Task lists have no title row: every row is a task (or the header).
+  const b = type === 'gantt' ? { titles: [], rows: [...found.titles, ...found.rows], cols: found.cols } : found;
+  for (const i of b.titles) out[i][b.cols[0]] = 'title';
+  const [head, side]: CellRole[] = transpose && type !== 'gantt' ? ['series', 'category'] : ['category', 'series'];
+  b.rows.forEach((i, k) =>
+    b.cols.forEach((c, n) => {
+      if (k === 0 && n === 0) return;
+      if (out[i] && c < out[i].length) out[i][c] = k === 0 ? head : n === 0 ? side : 'value';
+    }),
+  );
+  return out;
 }
 
 /**

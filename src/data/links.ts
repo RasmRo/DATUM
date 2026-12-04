@@ -7,7 +7,10 @@
 import type { ChartSpec, DataLink } from '../core/types.ts';
 
 /** A data link as DATUM Desktop sees it: workbook plus cells. */
-export type LinkRef = Pick<DataLink, 'source' | 'name' | 'sheet' | 'range'>;
+export type LinkRef = Pick<DataLink, 'source' | 'name' | 'sheet' | 'range'> & {
+  /** The chart the cells feed, for listing a workbook's connections in Excel. */
+  chart?: { id: string; title?: string; slide: number };
+};
 
 /**
  * Stable key for the cells of a link, independent of the workbook:

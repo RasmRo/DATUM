@@ -5,7 +5,7 @@
  * `"="` draws a (sub)total of everything before it.
  */
 import { resolveColor } from '../core/theme.ts';
-import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, valueScale } from './axes.ts';
+import { baseline, categoryLabels, categorySpace, cutBars, decorations, decorationSpace, valueScale } from './axes.ts';
 import { type Box, type Ctx, fmt, label } from './common.ts';
 
 /** One bar of the bridge: the level it starts and ends at. */
@@ -72,7 +72,7 @@ export function layoutWaterfall(ctx: Ctx, area: Box): void {
     ctx.nodes.push({ kind: 'rect', x, y: y1, w: barW, h: Math.max(0.5, y2 - y1), fill: color, ref: { s: 0, p: i } });
     if (i < steps.length - 1) {
       const yy = y(s.to);
-      ctx.nodes.push({ kind: 'line', x1: x + barW, y1: yy, x2: centers[i + 1] - barW / 2, y2: yy, stroke: theme.colors.axis, width: theme.chart.axisWidth });
+      ctx.nodes.push({ kind: 'line', x1: x + barW, y1: yy, x2: centers[i + 1] - barW / 2, y2: yy, stroke: theme.colors.axis, width: theme.chart.axisWidth, role: 'connector' });
     }
     if (spec.labels?.values) {
       const delta = s.to - s.from;
@@ -80,12 +80,16 @@ export function layoutWaterfall(ctx: Ctx, area: Box): void {
       label(ctx, fmt(ctx, s.total ? s.to : delta, !s.total), centers[i], up ? y1 - fs * 0.15 : y2 + fs * 0.15, {
         valign: up ? 'b' : 't',
         bold: s.total,
+        role: 'label',
+        ref: { s: 0, p: i },
       });
     }
   });
 
+  cutBars(ctx, y);
   baseline(ctx, plot.x, plot.x + plot.w, y(Math.max(y.min, Math.min(0, y.max))));
   categoryLabels(ctx, centers, band, plot.y + plot.h + below + fs * 0.4);
   const lift = spec.labels?.values ? fs * 1.5 : 0;
-  decorations(ctx, plot, centers, steps.map((s) => y(Math.max(s.from, s.to)) - lift), steps.map((s) => s.to), y);
+  const levelOf = (i: number) => (steps[i] ? { x: centers[i], y: y(steps[i].to), value: steps[i].to, half: barW / 2 } : null);
+  decorations(ctx, plot, centers, steps.map((s) => y(Math.max(s.from, s.to)) - lift), steps.map((s) => s.to), y, levelOf);
 }

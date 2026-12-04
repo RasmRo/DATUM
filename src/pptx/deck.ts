@@ -12,6 +12,8 @@ import { DEFAULT_THEME, mergeTheme } from '../core/theme.ts';
 import type { ChartSpec, DeepPartial, Frame, Theme } from '../core/types.ts';
 import { blankDeck, slideXml } from './blank.ts';
 import { groupXml } from './drawingml.ts';
+import { chartName } from './native.ts';
+import { readOfficeTheme } from './officetheme.ts';
 import { Package, REL } from '../ooxml/package.ts';
 import { children, els, fragment, NS, parseXml } from '../ooxml/xml.ts';
 
@@ -66,6 +68,16 @@ export class Deck {
   /** The effective theme: defaults merged with the deck's overrides. */
   get theme(): Theme {
     return mergeTheme(DEFAULT_THEME, this.themeOverrides);
+  }
+
+  /**
+   * The presentation's own Office theme (its colours and fonts, as the
+   * Design tab sets them), as a DATUM theme; see `readOfficeTheme`. Empty
+   * when the deck has none.
+   */
+  officeTheme(): DeepPartial<Theme> {
+    const part = this.pkg.rels(this.firstMaster()).find((r) => r.type.endsWith('/theme'))?.target;
+    return part && this.pkg.has(part) ? readOfficeTheme(this.pkg.xml(part)) : {};
   }
 
   /** Serialises the deck to .pptx bytes. */
@@ -131,7 +143,7 @@ export class Deck {
     this.writeTag(this.tagPart(path, relId), CHART_TAG, JSON.stringify(spec));
 
     const scene = layout(spec, this.theme);
-    const xml = groupXml(scene, { frame: spec.frame!, firstId: maxShapeId(doc) + 1, name: `DATUM ${spec.type} ${spec.id}`, tagRelId: relId });
+    const xml = groupXml(scene, { frame: spec.frame!, firstId: maxShapeId(doc) + 1, name: chartName(spec), tagRelId: relId });
     const group = fragment(doc, xml);
     const tree = els(doc, NS.p, 'spTree')[0];
     if (old) old.parentNode!.replaceChild(group, old);

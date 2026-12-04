@@ -8,6 +8,25 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const DAY = 86_400_000;
 
 /**
+ * Short month names in a language (`theme.locale`), English without one.
+ *
+ * Args:
+ *   locale: E.g. `de-DE`.
+ *
+ * Returns:
+ *   Twelve names, January first.
+ */
+export function monthNames(locale?: string): string[] {
+  if (!locale) return MONTHS;
+  try {
+    const f = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' });
+    return MONTHS.map((_, m) => f.format(Date.UTC(2024, m, 15)).replace(/\.$/, ''));
+  } catch {
+    return MONTHS;
+  }
+}
+
+/**
  * Lays out a Gantt chart.
  *
  * Args:
@@ -29,6 +48,7 @@ export function layoutGantt(ctx: Ctx, area: Box): void {
   const months: number[] = [];
   for (let d = new Date(t0); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + 1)) months.push(d.getTime());
   const quarterly = months.length > 18;
+  const names = monthNames(theme.locale);
 
   const nameW = Math.min(area.w * 0.35, Math.max(...tasks.map((k) => textWidth(k.name, fs))) + fs);
   const header = fs * 3.2;
@@ -44,9 +64,9 @@ export function layoutGantt(ctx: Ctx, area: Box): void {
     const next = months[i + 1] ?? t1;
     const isQuarterStart = d.getUTCMonth() % 3 === 0;
     if (!quarterly || isQuarterStart || i === 0) {
-      ctx.nodes.push({ kind: 'line', x1: x(m), y1: area.y + fs * 1.6, x2: x(m), y2: plot.y + plot.h, stroke: theme.colors.grid, width: 0.5 });
+      ctx.nodes.push({ kind: 'line', x1: x(m), y1: area.y + fs * 1.6, x2: x(m), y2: plot.y + plot.h, stroke: theme.colors.grid, width: 0.5, role: 'gridline' });
       const span = quarterly ? Math.min(t1, Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - (d.getUTCMonth() % 3) + 3, 1)) : next;
-      const text = quarterly ? `Q${Math.floor(d.getUTCMonth() / 3) + 1}` : MONTHS[d.getUTCMonth()];
+      const text = quarterly ? `Q${Math.floor(d.getUTCMonth() / 3) + 1}` : names[d.getUTCMonth()];
       if (x(span) - x(m) > textWidth(text, fs * 0.9)) {
         label(ctx, text, (x(m) + x(span)) / 2, area.y + fs * 1.7, { valign: 't', size: fs * 0.9, color: theme.colors.muted });
       }
@@ -56,7 +76,7 @@ export function layoutGantt(ctx: Ctx, area: Box): void {
       yearStart = next;
     }
   });
-  ctx.nodes.push({ kind: 'line', x1: area.x, y1: plot.y, x2: area.x + area.w, y2: plot.y, stroke: theme.colors.axis, width: theme.chart.axisWidth });
+  ctx.nodes.push({ kind: 'line', x1: area.x, y1: plot.y, x2: area.x + area.w, y2: plot.y, stroke: theme.colors.axis, width: theme.chart.axisWidth, role: 'baseline' });
 
   tasks.forEach((k, i) => {
     const cy = plot.y + rowH * (i + 0.5);

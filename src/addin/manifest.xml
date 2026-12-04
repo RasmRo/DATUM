@@ -19,10 +19,13 @@
   <HighResolutionIconUrl DefaultValue="{BASE}assets/icon-64.png"/>
   <SupportUrl DefaultValue="https://github.com/RasmRo/DATUM"/>
   <!-- PowerPoint draws the charts; Excel hands linked data over. App-specific
-       API versions are checked at runtime (PowerPointApi 1.8, ExcelApi 1.4),
+       API versions are checked at runtime (PowerPointApi 1.8, ExcelApi 1.7),
        because a manifest-level requirement would hide the add-in in one of
        the two. The shared runtime keeps DATUM running while its pane is
-       closed, so linked charts keep updating (Office 2021 and later). -->
+       closed, so linked charts keep updating (Office 2021 and later).
+       Ribbon: a DATUM tab in both apps (after Home in PowerPoint) and DATUM
+       in Excel's cell menu. Every FunctionName is registered in
+       src/addin/ribbon.ts; icons are drawn by scripts/icons.mjs. -->
   <Hosts>
     <Host Name="Presentation"/>
     <Host Name="Workbook"/>
@@ -45,31 +48,392 @@
         <DesktopFormFactor>
           <FunctionFile resid="Taskpane.Url"/>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
-            <OfficeTab id="TabHome">
-              <Group id="Datum.Group">
-                <Label resid="Group.Label"/>
+            <CustomTab id="Datum.P.Tab">
+              <Group id="Datum.P.Chart">
+                <Label resid="G.Chart"/>
                 <Icon>
                   <bt:Image size="16" resid="Icon.16"/>
                   <bt:Image size="32" resid="Icon.32"/>
                   <bt:Image size="80" resid="Icon.80"/>
                 </Icon>
-                <Control xsi:type="Button" id="Datum.Open">
-                  <Label resid="Open.Label"/>
+                <Control xsi:type="Menu" id="Datum.P.New">
+                  <Label resid="L.New"/>
                   <Supertip>
-                    <Title resid="Open.Label"/>
-                    <Description resid="Open.Tip"/>
+                    <Title resid="L.New"/>
+                    <Description resid="T.New"/>
                   </Supertip>
                   <Icon>
-                    <bt:Image size="16" resid="Icon.16"/>
-                    <bt:Image size="32" resid="Icon.32"/>
-                    <bt:Image size="80" resid="Icon.80"/>
+                    <bt:Image size="16" resid="Ic.stacked.16"/>
+                    <bt:Image size="32" resid="Ic.stacked.32"/>
+                    <bt:Image size="80" resid="Ic.stacked.80"/>
                   </Icon>
-                  <Action xsi:type="ShowTaskpane">
-                    <SourceLocation resid="Taskpane.Url"/>
+                  <Items>
+                    <Item id="Datum.P.Stacked">
+                      <Label resid="L.Stacked"/>
+                      <Supertip>
+                        <Title resid="L.Stacked"/>
+                        <Description resid="T.Stacked"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.stacked.16"/>
+                        <bt:Image size="32" resid="Ic.stacked.32"/>
+                        <bt:Image size="80" resid="Ic.stacked.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertStacked</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Clustered">
+                      <Label resid="L.Clustered"/>
+                      <Supertip>
+                        <Title resid="L.Clustered"/>
+                        <Description resid="T.Clustered"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.clustered.16"/>
+                        <bt:Image size="32" resid="Ic.clustered.32"/>
+                        <bt:Image size="80" resid="Ic.clustered.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertClustered</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Percent">
+                      <Label resid="L.Percent"/>
+                      <Supertip>
+                        <Title resid="L.Percent"/>
+                        <Description resid="T.Percent"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.percent.16"/>
+                        <bt:Image size="32" resid="Ic.percent.32"/>
+                        <bt:Image size="80" resid="Ic.percent.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertPercent</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Bar">
+                      <Label resid="L.Bar"/>
+                      <Supertip>
+                        <Title resid="L.Bar"/>
+                        <Description resid="T.Bar"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.bar.16"/>
+                        <bt:Image size="32" resid="Ic.bar.32"/>
+                        <bt:Image size="80" resid="Ic.bar.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertBar</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Waterfall">
+                      <Label resid="L.Waterfall"/>
+                      <Supertip>
+                        <Title resid="L.Waterfall"/>
+                        <Description resid="T.Waterfall"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.waterfall.16"/>
+                        <bt:Image size="32" resid="Ic.waterfall.32"/>
+                        <bt:Image size="80" resid="Ic.waterfall.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertWaterfall</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Line">
+                      <Label resid="L.Line"/>
+                      <Supertip>
+                        <Title resid="L.Line"/>
+                        <Description resid="T.Line"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.line.16"/>
+                        <bt:Image size="32" resid="Ic.line.32"/>
+                        <bt:Image size="80" resid="Ic.line.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertLine</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Area">
+                      <Label resid="L.Area"/>
+                      <Supertip>
+                        <Title resid="L.Area"/>
+                        <Description resid="T.Area"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.area.16"/>
+                        <bt:Image size="32" resid="Ic.area.32"/>
+                        <bt:Image size="80" resid="Ic.area.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertArea</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Pie">
+                      <Label resid="L.Pie"/>
+                      <Supertip>
+                        <Title resid="L.Pie"/>
+                        <Description resid="T.Pie"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.pie.16"/>
+                        <bt:Image size="32" resid="Ic.pie.32"/>
+                        <bt:Image size="80" resid="Ic.pie.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertPie</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Mekko">
+                      <Label resid="L.Mekko"/>
+                      <Supertip>
+                        <Title resid="L.Mekko"/>
+                        <Description resid="T.Mekko"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.mekko.16"/>
+                        <bt:Image size="32" resid="Ic.mekko.32"/>
+                        <bt:Image size="80" resid="Ic.mekko.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertMekko</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Gantt">
+                      <Label resid="L.Gantt"/>
+                      <Supertip>
+                        <Title resid="L.Gantt"/>
+                        <Description resid="T.Gantt"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.gantt.16"/>
+                        <bt:Image size="32" resid="Ic.gantt.32"/>
+                        <bt:Image size="80" resid="Ic.gantt.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>insertGantt</FunctionName>
+                      </Action>
+                    </Item>
+                  </Items>
+                </Control>
+                <Control xsi:type="Menu" id="Datum.P.Elements">
+                  <Label resid="L.Elements"/>
+                  <Supertip>
+                    <Title resid="L.Elements"/>
+                    <Description resid="T.Elements"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Ic.elements.16"/>
+                    <bt:Image size="32" resid="Ic.elements.32"/>
+                    <bt:Image size="80" resid="Ic.elements.80"/>
+                  </Icon>
+                  <Items>
+                    <Item id="Datum.P.Legend">
+                      <Label resid="L.Legend"/>
+                      <Supertip>
+                        <Title resid="L.Legend"/>
+                        <Description resid="T.Legend"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.legend.16"/>
+                        <bt:Image size="32" resid="Ic.legend.32"/>
+                        <bt:Image size="80" resid="Ic.legend.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toggleLegend</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.ValueAxis">
+                      <Label resid="L.ValueAxis"/>
+                      <Supertip>
+                        <Title resid="L.ValueAxis"/>
+                        <Description resid="T.ValueAxis"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.axis.16"/>
+                        <bt:Image size="32" resid="Ic.axis.32"/>
+                        <bt:Image size="80" resid="Ic.axis.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toggleValueAxis</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Gridlines">
+                      <Label resid="L.Gridlines"/>
+                      <Supertip>
+                        <Title resid="L.Gridlines"/>
+                        <Description resid="T.Gridlines"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.gridlines.16"/>
+                        <bt:Image size="32" resid="Ic.gridlines.32"/>
+                        <bt:Image size="80" resid="Ic.gridlines.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toggleGridlines</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Labels">
+                      <Label resid="L.Labels"/>
+                      <Supertip>
+                        <Title resid="L.Labels"/>
+                        <Description resid="T.Labels"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.labels.16"/>
+                        <bt:Image size="32" resid="Ic.labels.32"/>
+                        <bt:Image size="80" resid="Ic.labels.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toggleLabels</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Totals">
+                      <Label resid="L.Totals"/>
+                      <Supertip>
+                        <Title resid="L.Totals"/>
+                        <Description resid="T.Totals"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.totals.16"/>
+                        <bt:Image size="32" resid="Ic.totals.32"/>
+                        <bt:Image size="80" resid="Ic.totals.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toggleTotals</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Cagr">
+                      <Label resid="L.Cagr"/>
+                      <Supertip>
+                        <Title resid="L.Cagr"/>
+                        <Description resid="T.Cagr"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.cagr.16"/>
+                        <bt:Image size="32" resid="Ic.cagr.32"/>
+                        <bt:Image size="80" resid="Ic.cagr.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toggleCagr</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.Difference">
+                      <Label resid="L.Difference"/>
+                      <Supertip>
+                        <Title resid="L.Difference"/>
+                        <Description resid="T.Difference"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.difference.16"/>
+                        <bt:Image size="32" resid="Ic.difference.32"/>
+                        <bt:Image size="80" resid="Ic.difference.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toggleDifference</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.P.ValueLine">
+                      <Label resid="L.ValueLine"/>
+                      <Supertip>
+                        <Title resid="L.ValueLine"/>
+                        <Description resid="T.ValueLine"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.valueline.16"/>
+                        <bt:Image size="32" resid="Ic.valueline.32"/>
+                        <bt:Image size="80" resid="Ic.valueline.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>toggleValueLine</FunctionName>
+                      </Action>
+                    </Item>
+                  </Items>
+                </Control>
+              </Group>
+              <Group id="Datum.P.Excel">
+                <Label resid="G.Excel"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16"/>
+                  <bt:Image size="32" resid="Icon.32"/>
+                  <bt:Image size="80" resid="Icon.80"/>
+                </Icon>
+                <Control xsi:type="Button" id="Datum.P.Update">
+                  <Label resid="L.Update"/>
+                  <Supertip>
+                    <Title resid="L.Update"/>
+                    <Description resid="T.Update"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Ic.update.16"/>
+                    <bt:Image size="32" resid="Ic.update.32"/>
+                    <bt:Image size="80" resid="Ic.update.80"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>updateLinks</FunctionName>
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="Datum.P.Links">
+                  <Label resid="L.Links"/>
+                  <Supertip>
+                    <Title resid="L.Links"/>
+                    <Description resid="T.Links"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Ic.links.16"/>
+                    <bt:Image size="32" resid="Ic.links.32"/>
+                    <bt:Image size="80" resid="Ic.links.80"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>showLinks</FunctionName>
                   </Action>
                 </Control>
               </Group>
-            </OfficeTab>
+              <Group id="Datum.P.Design">
+                <Label resid="G.Design"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon.16"/>
+                  <bt:Image size="32" resid="Icon.32"/>
+                  <bt:Image size="80" resid="Icon.80"/>
+                </Icon>
+                <Control xsi:type="Button" id="Datum.P.Theme">
+                  <Label resid="L.Theme"/>
+                  <Supertip>
+                    <Title resid="L.Theme"/>
+                    <Description resid="T.Theme"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Ic.theme.16"/>
+                    <bt:Image size="32" resid="Ic.theme.32"/>
+                    <bt:Image size="80" resid="Ic.theme.80"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>showTheme</FunctionName>
+                  </Action>
+                </Control>
+                <Control xsi:type="Button" id="Datum.P.SaveDesign">
+                  <Label resid="L.SaveDesign"/>
+                  <Supertip>
+                    <Title resid="L.SaveDesign"/>
+                    <Description resid="T.SaveDesign"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Ic.design.16"/>
+                    <bt:Image size="32" resid="Ic.design.32"/>
+                    <bt:Image size="80" resid="Ic.design.80"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>saveDesign</FunctionName>
+                  </Action>
+                </Control>
+              </Group>
+              <Label resid="Tab.Label"/>
+              <InsertAfter>TabHome</InsertAfter>
+            </CustomTab>
           </ExtensionPoint>
         </DesktopFormFactor>
       </Host>
@@ -80,31 +444,334 @@
         <DesktopFormFactor>
           <FunctionFile resid="Taskpane.Url"/>
           <ExtensionPoint xsi:type="PrimaryCommandSurface">
-            <OfficeTab id="TabHome">
-              <Group id="Datum.Group">
-                <Label resid="Group.Label"/>
+            <CustomTab id="Datum.X.Tab">
+              <Group id="Datum.X.Chart">
+                <Label resid="G.Chart"/>
                 <Icon>
                   <bt:Image size="16" resid="Icon.16"/>
                   <bt:Image size="32" resid="Icon.32"/>
                   <bt:Image size="80" resid="Icon.80"/>
                 </Icon>
-                <Control xsi:type="Button" id="Datum.Open">
-                  <Label resid="Open.Label"/>
+                <Control xsi:type="Menu" id="Datum.X.Send">
+                  <Label resid="L.Send"/>
                   <Supertip>
-                    <Title resid="Open.Label"/>
-                    <Description resid="Open.Tip"/>
+                    <Title resid="L.Send"/>
+                    <Description resid="T.Send"/>
                   </Supertip>
                   <Icon>
-                    <bt:Image size="16" resid="Icon.16"/>
-                    <bt:Image size="32" resid="Icon.32"/>
-                    <bt:Image size="80" resid="Icon.80"/>
+                    <bt:Image size="16" resid="Ic.send.16"/>
+                    <bt:Image size="32" resid="Ic.send.32"/>
+                    <bt:Image size="80" resid="Ic.send.80"/>
                   </Icon>
-                  <Action xsi:type="ShowTaskpane">
-                    <SourceLocation resid="Taskpane.Url"/>
+                  <Items>
+                    <Item id="Datum.X.Stacked">
+                      <Label resid="L.Stacked"/>
+                      <Supertip>
+                        <Title resid="L.Stacked"/>
+                        <Description resid="T.Stacked"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.stacked.16"/>
+                        <bt:Image size="32" resid="Ic.stacked.32"/>
+                        <bt:Image size="80" resid="Ic.stacked.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendStacked</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.X.Clustered">
+                      <Label resid="L.Clustered"/>
+                      <Supertip>
+                        <Title resid="L.Clustered"/>
+                        <Description resid="T.Clustered"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.clustered.16"/>
+                        <bt:Image size="32" resid="Ic.clustered.32"/>
+                        <bt:Image size="80" resid="Ic.clustered.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendClustered</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.X.Percent">
+                      <Label resid="L.Percent"/>
+                      <Supertip>
+                        <Title resid="L.Percent"/>
+                        <Description resid="T.Percent"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.percent.16"/>
+                        <bt:Image size="32" resid="Ic.percent.32"/>
+                        <bt:Image size="80" resid="Ic.percent.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendPercent</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.X.Bar">
+                      <Label resid="L.Bar"/>
+                      <Supertip>
+                        <Title resid="L.Bar"/>
+                        <Description resid="T.Bar"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.bar.16"/>
+                        <bt:Image size="32" resid="Ic.bar.32"/>
+                        <bt:Image size="80" resid="Ic.bar.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendBar</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.X.Waterfall">
+                      <Label resid="L.Waterfall"/>
+                      <Supertip>
+                        <Title resid="L.Waterfall"/>
+                        <Description resid="T.Waterfall"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.waterfall.16"/>
+                        <bt:Image size="32" resid="Ic.waterfall.32"/>
+                        <bt:Image size="80" resid="Ic.waterfall.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendWaterfall</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.X.Line">
+                      <Label resid="L.Line"/>
+                      <Supertip>
+                        <Title resid="L.Line"/>
+                        <Description resid="T.Line"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.line.16"/>
+                        <bt:Image size="32" resid="Ic.line.32"/>
+                        <bt:Image size="80" resid="Ic.line.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendLine</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.X.Area">
+                      <Label resid="L.Area"/>
+                      <Supertip>
+                        <Title resid="L.Area"/>
+                        <Description resid="T.Area"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.area.16"/>
+                        <bt:Image size="32" resid="Ic.area.32"/>
+                        <bt:Image size="80" resid="Ic.area.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendArea</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.X.Pie">
+                      <Label resid="L.Pie"/>
+                      <Supertip>
+                        <Title resid="L.Pie"/>
+                        <Description resid="T.Pie"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.pie.16"/>
+                        <bt:Image size="32" resid="Ic.pie.32"/>
+                        <bt:Image size="80" resid="Ic.pie.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendPie</FunctionName>
+                      </Action>
+                    </Item>
+                    <Item id="Datum.X.Mekko">
+                      <Label resid="L.Mekko"/>
+                      <Supertip>
+                        <Title resid="L.Mekko"/>
+                        <Description resid="T.Mekko"/>
+                      </Supertip>
+                      <Icon>
+                        <bt:Image size="16" resid="Ic.mekko.16"/>
+                        <bt:Image size="32" resid="Ic.mekko.32"/>
+                        <bt:Image size="80" resid="Ic.mekko.80"/>
+                      </Icon>
+                      <Action xsi:type="ExecuteFunction">
+                        <FunctionName>sendMekko</FunctionName>
+                      </Action>
+                    </Item>
+                  </Items>
+                </Control>
+                <Control xsi:type="Button" id="Datum.X.Links">
+                  <Label resid="L.Links"/>
+                  <Supertip>
+                    <Title resid="L.Links"/>
+                    <Description resid="T.XLinks"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Ic.links.16"/>
+                    <bt:Image size="32" resid="Ic.links.32"/>
+                    <bt:Image size="80" resid="Ic.links.80"/>
+                  </Icon>
+                  <Action xsi:type="ExecuteFunction">
+                    <FunctionName>showConnections</FunctionName>
                   </Action>
                 </Control>
               </Group>
-            </OfficeTab>
+              <Label resid="Tab.Label"/>
+            </CustomTab>
+          </ExtensionPoint>
+          <ExtensionPoint xsi:type="ContextMenu">
+            <OfficeMenu id="ContextMenuCell">
+              <Control xsi:type="Menu" id="Datum.X.CellMenu">
+                <Label resid="L.CellMenu"/>
+                <Supertip>
+                  <Title resid="L.CellMenu"/>
+                  <Description resid="T.Send"/>
+                </Supertip>
+                <Icon>
+                  <bt:Image size="16" resid="Ic.send.16"/>
+                  <bt:Image size="32" resid="Ic.send.32"/>
+                  <bt:Image size="80" resid="Ic.send.80"/>
+                </Icon>
+                <Items>
+                  <Item id="Datum.X.CellStacked">
+                    <Label resid="L.Stacked"/>
+                    <Supertip>
+                      <Title resid="L.Stacked"/>
+                      <Description resid="T.Stacked"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.stacked.16"/>
+                      <bt:Image size="32" resid="Ic.stacked.32"/>
+                      <bt:Image size="80" resid="Ic.stacked.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendStacked</FunctionName>
+                    </Action>
+                  </Item>
+                  <Item id="Datum.X.CellClustered">
+                    <Label resid="L.Clustered"/>
+                    <Supertip>
+                      <Title resid="L.Clustered"/>
+                      <Description resid="T.Clustered"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.clustered.16"/>
+                      <bt:Image size="32" resid="Ic.clustered.32"/>
+                      <bt:Image size="80" resid="Ic.clustered.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendClustered</FunctionName>
+                    </Action>
+                  </Item>
+                  <Item id="Datum.X.CellPercent">
+                    <Label resid="L.Percent"/>
+                    <Supertip>
+                      <Title resid="L.Percent"/>
+                      <Description resid="T.Percent"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.percent.16"/>
+                      <bt:Image size="32" resid="Ic.percent.32"/>
+                      <bt:Image size="80" resid="Ic.percent.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendPercent</FunctionName>
+                    </Action>
+                  </Item>
+                  <Item id="Datum.X.CellBar">
+                    <Label resid="L.Bar"/>
+                    <Supertip>
+                      <Title resid="L.Bar"/>
+                      <Description resid="T.Bar"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.bar.16"/>
+                      <bt:Image size="32" resid="Ic.bar.32"/>
+                      <bt:Image size="80" resid="Ic.bar.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendBar</FunctionName>
+                    </Action>
+                  </Item>
+                  <Item id="Datum.X.CellWaterfall">
+                    <Label resid="L.Waterfall"/>
+                    <Supertip>
+                      <Title resid="L.Waterfall"/>
+                      <Description resid="T.Waterfall"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.waterfall.16"/>
+                      <bt:Image size="32" resid="Ic.waterfall.32"/>
+                      <bt:Image size="80" resid="Ic.waterfall.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendWaterfall</FunctionName>
+                    </Action>
+                  </Item>
+                  <Item id="Datum.X.CellLine">
+                    <Label resid="L.Line"/>
+                    <Supertip>
+                      <Title resid="L.Line"/>
+                      <Description resid="T.Line"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.line.16"/>
+                      <bt:Image size="32" resid="Ic.line.32"/>
+                      <bt:Image size="80" resid="Ic.line.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendLine</FunctionName>
+                    </Action>
+                  </Item>
+                  <Item id="Datum.X.CellArea">
+                    <Label resid="L.Area"/>
+                    <Supertip>
+                      <Title resid="L.Area"/>
+                      <Description resid="T.Area"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.area.16"/>
+                      <bt:Image size="32" resid="Ic.area.32"/>
+                      <bt:Image size="80" resid="Ic.area.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendArea</FunctionName>
+                    </Action>
+                  </Item>
+                  <Item id="Datum.X.CellPie">
+                    <Label resid="L.Pie"/>
+                    <Supertip>
+                      <Title resid="L.Pie"/>
+                      <Description resid="T.Pie"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.pie.16"/>
+                      <bt:Image size="32" resid="Ic.pie.32"/>
+                      <bt:Image size="80" resid="Ic.pie.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendPie</FunctionName>
+                    </Action>
+                  </Item>
+                  <Item id="Datum.X.CellMekko">
+                    <Label resid="L.Mekko"/>
+                    <Supertip>
+                      <Title resid="L.Mekko"/>
+                      <Description resid="T.Mekko"/>
+                    </Supertip>
+                    <Icon>
+                      <bt:Image size="16" resid="Ic.mekko.16"/>
+                      <bt:Image size="32" resid="Ic.mekko.32"/>
+                      <bt:Image size="80" resid="Ic.mekko.80"/>
+                    </Icon>
+                    <Action xsi:type="ExecuteFunction">
+                      <FunctionName>sendMekko</FunctionName>
+                    </Action>
+                  </Item>
+                </Items>
+              </Control>
+            </OfficeMenu>
           </ExtensionPoint>
         </DesktopFormFactor>
       </Host>
@@ -114,16 +781,141 @@
         <bt:Image id="Icon.16" DefaultValue="{BASE}assets/icon-16.png"/>
         <bt:Image id="Icon.32" DefaultValue="{BASE}assets/icon-32.png"/>
         <bt:Image id="Icon.80" DefaultValue="{BASE}assets/icon-80.png"/>
+        <bt:Image id="Ic.stacked.16" DefaultValue="{BASE}assets/ribbon/stacked-16.png"/>
+        <bt:Image id="Ic.stacked.32" DefaultValue="{BASE}assets/ribbon/stacked-32.png"/>
+        <bt:Image id="Ic.stacked.80" DefaultValue="{BASE}assets/ribbon/stacked-80.png"/>
+        <bt:Image id="Ic.clustered.16" DefaultValue="{BASE}assets/ribbon/clustered-16.png"/>
+        <bt:Image id="Ic.clustered.32" DefaultValue="{BASE}assets/ribbon/clustered-32.png"/>
+        <bt:Image id="Ic.clustered.80" DefaultValue="{BASE}assets/ribbon/clustered-80.png"/>
+        <bt:Image id="Ic.percent.16" DefaultValue="{BASE}assets/ribbon/percent-16.png"/>
+        <bt:Image id="Ic.percent.32" DefaultValue="{BASE}assets/ribbon/percent-32.png"/>
+        <bt:Image id="Ic.percent.80" DefaultValue="{BASE}assets/ribbon/percent-80.png"/>
+        <bt:Image id="Ic.bar.16" DefaultValue="{BASE}assets/ribbon/bar-16.png"/>
+        <bt:Image id="Ic.bar.32" DefaultValue="{BASE}assets/ribbon/bar-32.png"/>
+        <bt:Image id="Ic.bar.80" DefaultValue="{BASE}assets/ribbon/bar-80.png"/>
+        <bt:Image id="Ic.waterfall.16" DefaultValue="{BASE}assets/ribbon/waterfall-16.png"/>
+        <bt:Image id="Ic.waterfall.32" DefaultValue="{BASE}assets/ribbon/waterfall-32.png"/>
+        <bt:Image id="Ic.waterfall.80" DefaultValue="{BASE}assets/ribbon/waterfall-80.png"/>
+        <bt:Image id="Ic.line.16" DefaultValue="{BASE}assets/ribbon/line-16.png"/>
+        <bt:Image id="Ic.line.32" DefaultValue="{BASE}assets/ribbon/line-32.png"/>
+        <bt:Image id="Ic.line.80" DefaultValue="{BASE}assets/ribbon/line-80.png"/>
+        <bt:Image id="Ic.area.16" DefaultValue="{BASE}assets/ribbon/area-16.png"/>
+        <bt:Image id="Ic.area.32" DefaultValue="{BASE}assets/ribbon/area-32.png"/>
+        <bt:Image id="Ic.area.80" DefaultValue="{BASE}assets/ribbon/area-80.png"/>
+        <bt:Image id="Ic.pie.16" DefaultValue="{BASE}assets/ribbon/pie-16.png"/>
+        <bt:Image id="Ic.pie.32" DefaultValue="{BASE}assets/ribbon/pie-32.png"/>
+        <bt:Image id="Ic.pie.80" DefaultValue="{BASE}assets/ribbon/pie-80.png"/>
+        <bt:Image id="Ic.mekko.16" DefaultValue="{BASE}assets/ribbon/mekko-16.png"/>
+        <bt:Image id="Ic.mekko.32" DefaultValue="{BASE}assets/ribbon/mekko-32.png"/>
+        <bt:Image id="Ic.mekko.80" DefaultValue="{BASE}assets/ribbon/mekko-80.png"/>
+        <bt:Image id="Ic.gantt.16" DefaultValue="{BASE}assets/ribbon/gantt-16.png"/>
+        <bt:Image id="Ic.gantt.32" DefaultValue="{BASE}assets/ribbon/gantt-32.png"/>
+        <bt:Image id="Ic.gantt.80" DefaultValue="{BASE}assets/ribbon/gantt-80.png"/>
+        <bt:Image id="Ic.design.16" DefaultValue="{BASE}assets/ribbon/design-16.png"/>
+        <bt:Image id="Ic.design.32" DefaultValue="{BASE}assets/ribbon/design-32.png"/>
+        <bt:Image id="Ic.design.80" DefaultValue="{BASE}assets/ribbon/design-80.png"/>
+        <bt:Image id="Ic.elements.16" DefaultValue="{BASE}assets/ribbon/elements-16.png"/>
+        <bt:Image id="Ic.elements.32" DefaultValue="{BASE}assets/ribbon/elements-32.png"/>
+        <bt:Image id="Ic.elements.80" DefaultValue="{BASE}assets/ribbon/elements-80.png"/>
+        <bt:Image id="Ic.legend.16" DefaultValue="{BASE}assets/ribbon/legend-16.png"/>
+        <bt:Image id="Ic.legend.32" DefaultValue="{BASE}assets/ribbon/legend-32.png"/>
+        <bt:Image id="Ic.legend.80" DefaultValue="{BASE}assets/ribbon/legend-80.png"/>
+        <bt:Image id="Ic.axis.16" DefaultValue="{BASE}assets/ribbon/axis-16.png"/>
+        <bt:Image id="Ic.axis.32" DefaultValue="{BASE}assets/ribbon/axis-32.png"/>
+        <bt:Image id="Ic.axis.80" DefaultValue="{BASE}assets/ribbon/axis-80.png"/>
+        <bt:Image id="Ic.gridlines.16" DefaultValue="{BASE}assets/ribbon/gridlines-16.png"/>
+        <bt:Image id="Ic.gridlines.32" DefaultValue="{BASE}assets/ribbon/gridlines-32.png"/>
+        <bt:Image id="Ic.gridlines.80" DefaultValue="{BASE}assets/ribbon/gridlines-80.png"/>
+        <bt:Image id="Ic.labels.16" DefaultValue="{BASE}assets/ribbon/labels-16.png"/>
+        <bt:Image id="Ic.labels.32" DefaultValue="{BASE}assets/ribbon/labels-32.png"/>
+        <bt:Image id="Ic.labels.80" DefaultValue="{BASE}assets/ribbon/labels-80.png"/>
+        <bt:Image id="Ic.totals.16" DefaultValue="{BASE}assets/ribbon/totals-16.png"/>
+        <bt:Image id="Ic.totals.32" DefaultValue="{BASE}assets/ribbon/totals-32.png"/>
+        <bt:Image id="Ic.totals.80" DefaultValue="{BASE}assets/ribbon/totals-80.png"/>
+        <bt:Image id="Ic.cagr.16" DefaultValue="{BASE}assets/ribbon/cagr-16.png"/>
+        <bt:Image id="Ic.cagr.32" DefaultValue="{BASE}assets/ribbon/cagr-32.png"/>
+        <bt:Image id="Ic.cagr.80" DefaultValue="{BASE}assets/ribbon/cagr-80.png"/>
+        <bt:Image id="Ic.difference.16" DefaultValue="{BASE}assets/ribbon/difference-16.png"/>
+        <bt:Image id="Ic.difference.32" DefaultValue="{BASE}assets/ribbon/difference-32.png"/>
+        <bt:Image id="Ic.difference.80" DefaultValue="{BASE}assets/ribbon/difference-80.png"/>
+        <bt:Image id="Ic.valueline.16" DefaultValue="{BASE}assets/ribbon/valueline-16.png"/>
+        <bt:Image id="Ic.valueline.32" DefaultValue="{BASE}assets/ribbon/valueline-32.png"/>
+        <bt:Image id="Ic.valueline.80" DefaultValue="{BASE}assets/ribbon/valueline-80.png"/>
+        <bt:Image id="Ic.update.16" DefaultValue="{BASE}assets/ribbon/update-16.png"/>
+        <bt:Image id="Ic.update.32" DefaultValue="{BASE}assets/ribbon/update-32.png"/>
+        <bt:Image id="Ic.update.80" DefaultValue="{BASE}assets/ribbon/update-80.png"/>
+        <bt:Image id="Ic.links.16" DefaultValue="{BASE}assets/ribbon/links-16.png"/>
+        <bt:Image id="Ic.links.32" DefaultValue="{BASE}assets/ribbon/links-32.png"/>
+        <bt:Image id="Ic.links.80" DefaultValue="{BASE}assets/ribbon/links-80.png"/>
+        <bt:Image id="Ic.theme.16" DefaultValue="{BASE}assets/ribbon/theme-16.png"/>
+        <bt:Image id="Ic.theme.32" DefaultValue="{BASE}assets/ribbon/theme-32.png"/>
+        <bt:Image id="Ic.theme.80" DefaultValue="{BASE}assets/ribbon/theme-80.png"/>
+        <bt:Image id="Ic.send.16" DefaultValue="{BASE}assets/ribbon/send-16.png"/>
+        <bt:Image id="Ic.send.32" DefaultValue="{BASE}assets/ribbon/send-32.png"/>
+        <bt:Image id="Ic.send.80" DefaultValue="{BASE}assets/ribbon/send-80.png"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="Taskpane.Url" DefaultValue="{BASE}taskpane.html"/>
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="Group.Label" DefaultValue="DATUM"/>
-        <bt:String id="Open.Label" DefaultValue="Charts"/>
+        <bt:String id="Tab.Label" DefaultValue="DATUM"/>
+        <bt:String id="G.Chart" DefaultValue="Chart"/>
+        <bt:String id="G.Excel" DefaultValue="Excel"/>
+        <bt:String id="G.Design" DefaultValue="Design"/>
+        <bt:String id="L.New" DefaultValue="New chart"/>
+        <bt:String id="L.SaveDesign" DefaultValue="Save as default"/>
+        <bt:String id="L.Elements" DefaultValue="Elements"/>
+        <bt:String id="L.Update" DefaultValue="Update"/>
+        <bt:String id="L.Links" DefaultValue="Data links"/>
+        <bt:String id="L.Theme" DefaultValue="Theme"/>
+        <bt:String id="L.Send" DefaultValue="Copy chart"/>
+        <bt:String id="L.CellMenu" DefaultValue="DATUM chart"/>
+        <bt:String id="L.Stacked" DefaultValue="Stacked"/>
+        <bt:String id="L.Clustered" DefaultValue="Clustered"/>
+        <bt:String id="L.Percent" DefaultValue="100%"/>
+        <bt:String id="L.Bar" DefaultValue="Bar"/>
+        <bt:String id="L.Waterfall" DefaultValue="Waterfall"/>
+        <bt:String id="L.Line" DefaultValue="Line"/>
+        <bt:String id="L.Area" DefaultValue="Area"/>
+        <bt:String id="L.Pie" DefaultValue="Pie"/>
+        <bt:String id="L.Mekko" DefaultValue="Mekko"/>
+        <bt:String id="L.Gantt" DefaultValue="Gantt"/>
+        <bt:String id="L.Legend" DefaultValue="Legend"/>
+        <bt:String id="L.ValueAxis" DefaultValue="Value axis"/>
+        <bt:String id="L.Gridlines" DefaultValue="Gridlines"/>
+        <bt:String id="L.Labels" DefaultValue="Value labels"/>
+        <bt:String id="L.Totals" DefaultValue="Totals"/>
+        <bt:String id="L.Cagr" DefaultValue="CAGR"/>
+        <bt:String id="L.Difference" DefaultValue="Difference"/>
+        <bt:String id="L.ValueLine" DefaultValue="Value line"/>
       </bt:ShortStrings>
       <bt:LongStrings>
-        <bt:String id="Open.Tip" DefaultValue="Insert and edit data-driven charts. In Excel: turn the selected cells into a chart linked to PowerPoint."/>
+        <bt:String id="T.New" DefaultValue="Insert a chart with sample data on this slide; type your numbers in the datasheet that opens."/>
+        <bt:String id="T.SaveDesign" DefaultValue="New charts of the selected chart's kind start with its look: labels, legend, axes, colours and styles."/>
+        <bt:String id="T.Elements" DefaultValue="Show or hide parts of the selected chart."/>
+        <bt:String id="T.Update" DefaultValue="Apply new data from the linked Excel workbooks."/>
+        <bt:String id="T.Links" DefaultValue="See which charts are linked to Excel and whether they are up to date."/>
+        <bt:String id="T.Theme" DefaultValue="Fonts, colours and number format of all DATUM charts in this presentation."/>
+        <bt:String id="T.Send" DefaultValue="Copy a chart of the selected cells, then press Ctrl+V in PowerPoint. It stays linked to these cells."/>
+        <bt:String id="T.XLinks" DefaultValue="The cells in this workbook linked to PowerPoint, and the presentations, slides and charts they feed."/>
+        <bt:String id="T.Stacked" DefaultValue="Stacked columns."/>
+        <bt:String id="T.Clustered" DefaultValue="Columns side by side."/>
+        <bt:String id="T.Percent" DefaultValue="100% stacked columns."/>
+        <bt:String id="T.Bar" DefaultValue="Horizontal bars."/>
+        <bt:String id="T.Waterfall" DefaultValue="Waterfall: a start value, its changes and totals."/>
+        <bt:String id="T.Line" DefaultValue="Lines over time."/>
+        <bt:String id="T.Area" DefaultValue="Stacked areas."/>
+        <bt:String id="T.Pie" DefaultValue="Pie or doughnut."/>
+        <bt:String id="T.Mekko" DefaultValue="Mekko: columns with widths by size."/>
+        <bt:String id="T.Gantt" DefaultValue="Gantt: tasks and milestones over time."/>
+        <bt:String id="T.Legend" DefaultValue="Show or hide the legend."/>
+        <bt:String id="T.ValueAxis" DefaultValue="Show or hide the value axis."/>
+        <bt:String id="T.Gridlines" DefaultValue="Show or hide the gridlines."/>
+        <bt:String id="T.Labels" DefaultValue="Show or hide the value labels."/>
+        <bt:String id="T.Totals" DefaultValue="Show or hide the totals above stacked columns."/>
+        <bt:String id="T.Cagr" DefaultValue="Add or remove a CAGR arrow (growth rate from the first to the last column)."/>
+        <bt:String id="T.Difference" DefaultValue="Add or remove a difference arrow between the first and the last column."/>
+        <bt:String id="T.ValueLine" DefaultValue="Add or remove a dashed line at the average."/>
       </bt:LongStrings>
     </Resources>
   </VersionOverrides>

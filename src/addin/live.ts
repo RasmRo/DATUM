@@ -4,8 +4,10 @@
  *
  * The deck's links are registered with DATUM Desktop, which sends new values
  * whenever the linked cells change in Excel or the workbook is saved. Charts
- * set to update automatically (the default) are redrawn in place at once;
- * the others wait in the link list with an "Update" button.
+ * set to update automatically (the default) are redrawn in place once the
+ * typing settles; the others wait in the link list with an "Update" button.
+ * So do charts that can only be redrawn by replacing their slide (area
+ * charts): doing that on every keystroke in Excel would be slow and fragile.
  */
 import type { ChartSpec, DeepPartial, Theme } from '../core/types.ts';
 import { type LinkRef, linkKey, sameData } from '../data/links.ts';
@@ -28,6 +30,8 @@ export interface ChartLink {
   pending?: ChartSpec;
   /** The cells behind `pending`, to apply to an edited copy. */
   table?: Table;
+  /** Where the linked cells are now, as Excel reports them (`Sheet1!B2:F6`). */
+  address?: string;
   error?: string;
 }
 
@@ -38,10 +42,20 @@ export interface LiveOptions {
   busy: (id: string) => boolean;
   /** Called after charts were redrawn or their status changed. */
   changed: (redrawn: ChartSpec[]) => void;
-  status: (text: string, error?: boolean) => void;
+  /** Shows a message; errors about linked charts come with `source: 'links'` and an Update button. */
+  status: (text: string, error?: boolean, opts?: { source?: string; action?: { label: string; run: () => void } }) => void;
+  /** Every linked chart is up to date again: an error about them can go. */
+  resolved?: (source: string) => void;
 }
 
-const refOf = (s: ChartSpec): LinkRef => ({ source: s.data!.source, name: s.data!.name, sheet: s.data!.sheet, range: s.data!.range });
+/** A chart's link as registered with DATUM Desktop: the cells, and which chart (listed in Excel). */
+const refOf = (s: ChartSpec, slide: number): LinkRef => ({
+  source: s.data!.source,
+  name: s.data!.name,
+  sheet: s.data!.sheet,
+  range: s.data!.range,
+  chart: { id: s.id!, ...(s.title && { title: s.title }), slide },
+});
 
 /** Keeps the deck's linked charts in step with Excel. */
 export class LiveLinks {
@@ -50,6 +64,10 @@ export class LiveLinks {
   private registered = '';
   private queue: Promise<void> = Promise.resolve();
   private waiting = new Map<string, ChartSpec>();
+  /** Whether the waiting charts may replace their slide (only when the user asked). */
+  private asked = false;
+  /** Charts the user asked to update: new data for them applies even when they don't update automatically. */
+  private forced = new Set<string>();
   private timer = 0;
   private readonly desktop: Desktop;
   private readonly opts: LiveOptions;
@@ -70,9 +88,9 @@ export class LiveLinks {
     const linked = (await deckCharts().catch(() => [])).filter((c) => c.spec.data);
     this.charts = linked.map(({ slide, spec }) => {
       const old = this.charts.find((c) => c.spec.id === spec.id);
-      return { slide, spec, state: this.stateOf(spec), pending: old?.pending, table: old?.table, error: old?.error };
+      return { slide, spec, state: this.stateOf(spec), pending: old?.pending, table: old?.table, address: old?.address, error: old?.error };
     });
-    const refs = JSON.stringify(linked.map((c) => refOf(c.spec)));
+    const refs = JSON.stringify(linked.map((c) => refOf(c.spec, c.slide)));
     if (refs !== this.registered) {
       this.registered = refs;
       await this.desktop.interest(JSON.parse(refs)).catch((e: Error) => this.opts.status(e.message, true));
@@ -82,10 +100,39 @@ export class LiveLinks {
     this.opts.changed([]);
   }
 
-  /** Applies waiting updates: all of them, or one chart's. */
-  update(id?: string): void {
-    for (const c of this.charts) if (c.pending && (!id || c.spec.id === id)) this.waiting.set(c.spec.id!, c.pending);
+  /** Applies waiting updates: all of them, or one chart's (or some). */
+  update(id?: string | string[]): void {
+    const want = (x: string) => !id || (Array.isArray(id) ? id.includes(x) : x === id);
+    for (const c of this.charts) if (c.pending && want(c.spec.id!)) this.waiting.set(c.spec.id!, c.pending);
+    this.asked = true;
     this.flush();
+  }
+
+  /**
+   * Updates linked charts with the newest data from Excel: applies what
+   * waits and asks DATUM Desktop for the cells again (from Excel, or the
+   * saved workbook), for charts set to update by hand too.
+   *
+   * Args:
+   *   ids: The charts; all linked charts when left out.
+   *
+   * Returns:
+   *   How many charts were asked for, and how many of them changed.
+   */
+  async refresh(ids?: string[]): Promise<{ asked: number; changed: number }> {
+    await this.scan();
+    const chosen = this.charts.filter((c) => !ids || ids.includes(c.spec.id!));
+    const before = new Map(chosen.map((c) => [c.spec.id!, c.spec]));
+    for (const c of chosen) this.forced.add(c.spec.id!);
+    this.update(chosen.map((c) => c.spec.id!));
+    this.asked = true;
+    await this.desktop.interest(JSON.parse(this.registered || '[]'));
+    // The cells come back within moments (and are drawn once typing settles).
+    await new Promise((r) => setTimeout(r, 1500));
+    await this.queue;
+    chosen.forEach((c) => this.forced.delete(c.spec.id!));
+    const changed = this.charts.filter((c) => before.has(c.spec.id!) && !sameData(c.spec, before.get(c.spec.id!)!)).length;
+    return { asked: chosen.length, changed };
   }
 
   /** Switches automatic updates for a chart on or off. */
@@ -111,6 +158,7 @@ export class LiveLinks {
       for (const c of this.charts) {
         const d = c.spec.data!;
         if (d.source !== e.source || linkKey(d) !== e.key) continue;
+        if (e.address) c.address = e.address;
         let next: ChartSpec;
         try {
           next = applyTable(c.spec, e.table);
@@ -119,9 +167,12 @@ export class LiveLinks {
           c.error = (err as Error).message;
           continue;
         }
+        const forced = this.forced.has(c.spec.id!);
         if (sameData(next, c.spec)) c.pending = undefined;
-        else if (d.auto !== false && !this.opts.busy(c.spec.id!)) this.waiting.set(c.spec.id!, next);
-        else [c.pending, c.table] = [next, e.table];
+        else if ((d.auto !== false || forced) && !this.opts.busy(c.spec.id!)) {
+          this.waiting.set(c.spec.id!, next);
+          if (forced) this.asked = true;
+        } else [c.pending, c.table] = [next, e.table];
       }
       if (this.waiting.size) {
         // Typing in Excel sends a burst of changes; redraw once it settles.
@@ -136,23 +187,32 @@ export class LiveLinks {
   private flush(): void {
     if (!this.waiting.size) return;
     const batch = new Map(this.waiting);
+    const slides = this.asked;
     this.waiting.clear();
+    this.asked = false;
+    const wait = (id: string, spec: ChartSpec, error?: string) => {
+      const c = this.charts.find((x) => x.spec.id === id);
+      if (c) [c.pending, c.error] = [spec, error];
+    };
     this.queue = this.queue
       .then(async () => {
-        await rewriteCharts(this.opts.theme(), (s) => batch.get(s.id!) ?? null);
-        for (const c of this.charts) {
-          const next = batch.get(c.spec.id!);
-          if (next) [c.spec, c.pending] = [next, undefined];
+        const result = await rewriteCharts(this.opts.theme(), (s) => batch.get(s.id!) ?? null, slides);
+        for (const done of result.done) {
+          const c = this.charts.find((x) => x.spec.id === done.id);
+          if (c) [c.spec, c.pending, c.error] = [done, undefined, undefined];
         }
-        this.opts.changed([...batch.values()]);
+        for (const s of result.skipped) wait(s.id!, batch.get(s.id!)!);
+        // PowerPoint refuses edits while you type on a slide: keep them for "Update".
+        for (const f of result.failed) wait(f.spec.id!, batch.get(f.spec.id!)!, f.error);
+        const retry = { label: 'Update', run: () => this.update() };
+        if (result.failed.length)
+          this.opts.status(`${result.failed.length} linked chart${result.failed.length === 1 ? '' : 's'} not updated yet.`, true, { source: 'links', action: retry });
+        else if (!this.charts.some((c) => c.pending)) this.opts.resolved?.('links');
+        this.opts.changed(result.done);
       })
       .catch((err: Error) => {
-        // PowerPoint refuses edits while you type on a slide: keep them for "Update".
-        for (const [id, spec] of batch) {
-          const c = this.charts.find((x) => x.spec.id === id);
-          if (c) c.pending = spec;
-        }
-        this.opts.status(`Linked charts not updated yet (${err.message}). Click Update.`, true);
+        for (const [id, spec] of batch) wait(id, spec);
+        this.opts.status(`Linked charts not updated yet (${err.message}).`, true, { source: 'links', action: { label: 'Update', run: () => this.update() } });
         this.opts.changed([]);
       });
   }

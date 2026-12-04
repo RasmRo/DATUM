@@ -3,7 +3,7 @@
     "datum": {
       "type": "stdio",
       "command": "node",
-      "args": ["src/cli/main.ts", "mcp"]
+      "args": ["--experimental-strip-types", "--no-warnings=ExperimentalWarning", "src/cli/main.ts", "mcp"]
     }
   }
 }

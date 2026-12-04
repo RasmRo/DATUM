@@ -13,6 +13,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { baseName, isAbsoluteRef } from '../data/links.ts';
 
+/** Where DATUM Desktop keeps its certificate, manifest, log and agent key. */
+export function appDir(): string {
+  if (process.platform === 'win32') return join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'DATUM');
+  if (process.platform === 'darwin') return join(homedir(), 'Library', 'Application Support', 'DATUM');
+  return join(process.env.XDG_DATA_HOME ?? join(homedir(), '.local', 'share'), 'datum');
+}
+
 /** A local folder mirroring a cloud location. `url` is known on Windows only. */
 export interface SyncRoot {
   path: string;

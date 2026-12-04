@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { strToU8, zipSync } from 'fflate';
 import type { ChartSpec } from '../src/core/types.ts';
 import { applyLink, readTable } from '../src/data/source.ts';
-import { CLIPBOARD_TOKEN, parseDelimited, parseNumber, specFromClipboard, specToTable, tableToData, toDelimited } from '../src/data/table.ts';
+import { editableNumber, numberTheme, separatorsOf } from '../src/core/locale.ts';
+import { CLIPBOARD_TOKEN, cellRoles, parseDelimited, parseNumber, specFromClipboard, specToTable, tableToData, toDelimited } from '../src/data/table.ts';
 import { columnName, readXlsx, writeXlsx } from '../src/data/xlsx.ts';
 import * as ops from '../src/node/ops.ts';
 
@@ -48,6 +49,41 @@ test('parses numbers as displayed by spreadsheets', () => {
   for (const [input, expected] of cases) assert.equal(parseNumber(input), expected, input);
 });
 
+test("numbers typed with the computer's decimal separator", () => {
+  assert.equal(parseNumber('1.234', ','), 1234);
+  assert.equal(parseNumber('1,234', ','), 1.234);
+  assert.equal(parseNumber('1.234,5', ','), 1234.5);
+  assert.equal(parseNumber('1,234', '.'), 1234);
+  assert.equal(parseNumber('12.5', '.'), 12.5);
+  assert.deepEqual(separatorsOf('de-DE'), { decimal: ',', thousands: '.' });
+  assert.deepEqual(separatorsOf('en-US'), { decimal: '.', thousands: ',' });
+  assert.deepEqual(numberTheme({ decimal: ',', thousands: ' ' }), { decimal: ',', thousands: ' ' });
+  assert.equal(editableNumber(1234.5, ','), '1234,5');
+  assert.equal(editableNumber(0.1 + 0.2, '.'), '0.3');
+});
+
+test('linked cells keep blank rows and columns as empty series and categories', () => {
+  const t = [
+    ['', '2024', '2025', null],
+    ['EU', 1, 2, null],
+    [null, null, null, null],
+  ];
+  assert.deepEqual(tableToData(t, 'bar'), { categories: ['2024', '2025'], series: [{ name: 'EU', values: [1, 2] }] });
+  assert.deepEqual(tableToData(t, 'bar', false, true), {
+    categories: ['2024', '2025', ''],
+    series: [
+      { name: 'EU', values: [1, 2, null] },
+      { name: '', values: [null, null, null] },
+    ],
+  });
+  // The blank cells are tinted for what they will hold.
+  assert.deepEqual(cellRoles(t, 'bar', false, true), [
+    [null, 'category', 'category', 'category'],
+    ['series', 'value', 'value', 'value'],
+    ['series', 'value', 'value', 'value'],
+  ]);
+});
+
 test('table to series, transposed and waterfall totals', () => {
   const t = parseDelimited(',2023,2024\nA,1,2\nB,3,4');
   assert.deepEqual(tableToData(t, 'bar'), {
@@ -59,10 +95,13 @@ test('table to series, transposed and waterfall totals', () => {
 });
 
 test('gantt tables with and without header, several date formats', () => {
-  const t = parseDelimited('Task,Start,End,Note\nPlan,2026-01-05,15.02.2026,\nLaunch,03/01/2026,,Go');
+  // Slash dates: month/day (US) or day/month (UK, France), whichever the day
+  // says; the computer's date order decides when both read as a date.
+  const t = parseDelimited('Task,Start,End,Note\nPlan,2026-01-05,15.02.2026,\nLaunch,03/15/2026,,Go\nReview,20/03/2026,,');
   assert.deepEqual(tableToData(t, 'gantt').tasks, [
     { name: 'Plan', start: '2026-01-05', end: '2026-02-15' },
-    { name: 'Launch', start: '2026-03-01', note: 'Go' },
+    { name: 'Launch', start: '2026-03-15', note: 'Go' },
+    { name: 'Review', start: '2026-03-20' },
   ]);
 });
 

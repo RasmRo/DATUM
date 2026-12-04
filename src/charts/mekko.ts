@@ -6,7 +6,7 @@
  * - `stacked`: heights are absolute values; widths come from `spec.widths`.
  */
 import { categoryLabels, categorySpace } from './axes.ts';
-import { axes, type Box, type Ctx, fmt, insideLabel, label, pct, pointColor, seriesColors, textWidth } from './common.ts';
+import { axes, type Box, type Ctx, fmt, insideLabel, label, labelsShow, legend, pointColor, seriesColors, textWidth, totalText, valueText } from './common.ts';
 
 /**
  * Lays out a Mekko chart.
@@ -15,7 +15,7 @@ import { axes, type Box, type Ctx, fmt, insideLabel, label, pct, pointColor, ser
  *   ctx: Layout context; nodes are appended to `ctx.nodes`.
  *   area: Chart area in points.
  */
-export function layoutMekko(ctx: Ctx, area: Box): void {
+export function layoutMekko(ctx: Ctx, whole: Box): void {
   const { spec, theme, fs } = ctx;
   const series = spec.series ?? [];
   const cats = spec.categories ?? [];
@@ -24,14 +24,19 @@ export function layoutMekko(ctx: Ctx, area: Box): void {
   const num = (v: unknown) => (typeof v === 'number' ? Math.max(0, v) : 0);
 
   const totals = cats.map((_, i) => series.reduce((s, se) => s + num(se.values[i]), 0));
-  const widths = spec.widths ?? totals;
+  const grand = totals.reduce((t, v) => t + v, 0);
+  // Columns as wide as their totals (negative numbers count as zero); equal
+  // widths when nothing is left, rather than collapsing every column.
+  const given = (spec.widths ?? totals).map(num);
+  const widths = given.some((w) => w > 0) ? given : given.map(() => 1);
   const widthSum = widths.reduce((a, b) => a + b, 0) || 1;
   const maxTotal = Math.max(...totals) || 1;
 
-  // Series names are labelled directly to the right of the last column.
-  const showNames = spec.legend !== 'none';
+  // "Beside": series named right of the last column; otherwise a legend (or none).
+  const showNames = spec.legend === 'series';
+  const area = showNames ? whole : legend(ctx, whole, series.map((s, j) => ({ name: s.name, color: colors[j] })));
   const nameW = showNames ? Math.max(...series.map((s) => textWidth(s.name, fs))) + fs : 0;
-  const top = !percent && spec.labels?.totals ? fs * 1.6 : fs * 0.3;
+  const top = spec.labels?.totals ? fs * 1.6 : fs * 0.3;
   const widthRow = axes(ctx).categories ? fs * 1.5 : 0;
   const plot = { x: area.x, y: area.y + top, w: area.w - nameW, h: 0 };
   const gap = theme.chart.mekkoGap;
@@ -53,20 +58,20 @@ export function layoutMekko(ctx: Ctx, area: Box): void {
       const box = { x, y: yy, w, h };
       const fill = pointColor(ctx, j, i, colors[j]);
       ctx.nodes.push({ kind: 'rect', ...box, fill, stroke: theme.colors.background, ref: { s: j, p: i } });
-      if (spec.labels?.values) insideLabel(ctx, percent && spec.labels.percent !== false ? pct(ctx, v / totals[i]) : fmt(ctx, v), box, fill);
-      if (showNames && i === cats.length - 1) label(ctx, s.name, x + w + fs * 0.4, yy + h / 2, { align: 'l' });
+      if (spec.labels?.values) insideLabel(ctx, valueText(ctx, v, v / totals[i], labelsShow(spec)), box, fill, { s: j, p: i });
+      if (showNames && i === cats.length - 1) label(ctx, s.name, x + w + fs * 0.4, yy + h / 2, { align: 'l', role: 'legend', index: j });
     });
-    if (!percent && spec.labels?.totals) label(ctx, fmt(ctx, totals[i]), x + w / 2, yy - fs * 0.15, { valign: 'b', bold: true });
+    if (spec.labels?.totals) label(ctx, totalText(ctx, totals[i], grand), x + w / 2, yy - fs * 0.15, { valign: 'b', bold: true, role: 'total', index: i });
     centers.push(x + w / 2);
     x += w + gap;
   });
 
   const base = plot.y + plot.h;
-  if (axes(ctx).line) ctx.nodes.push({ kind: 'line', x1: plot.x, y1: base, x2: plot.x + plot.w, y2: base, stroke: theme.colors.axis, width: theme.chart.axisWidth });
+  if (axes(ctx).line) ctx.nodes.push({ kind: 'line', x1: plot.x, y1: base, x2: plot.x + plot.w, y2: base, stroke: theme.colors.axis, width: theme.chart.axisWidth, role: 'baseline' });
   categoryLabels(ctx, centers, bands, base + fs * 0.4);
   // Last row: each column's width value, the Mekko's x-axis measure.
   if (widthRow) {
     const rowY = area.y + area.h - widthRow + fs * 0.2;
-    centers.forEach((cx, i) => label(ctx, fmt(ctx, widths[i]), cx, rowY, { valign: 't', color: theme.colors.muted, size: fs * 0.9 }));
+    centers.forEach((cx, i) => label(ctx, fmt(ctx, widths[i]), cx, rowY, { valign: 't', color: theme.colors.muted, size: fs * 0.9, role: 'category-axis', index: i }));
   }
 }

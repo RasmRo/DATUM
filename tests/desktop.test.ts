@@ -14,7 +14,8 @@ import { writeXlsx } from '../src/data/xlsx.ts';
 import { createCert, needsRenewal } from '../src/desktop/cert.ts';
 import { localPath, resolveSource } from '../src/desktop/paths.ts';
 import type { DesktopEvent } from '../src/desktop/protocol.ts';
-import { Hub } from '../src/desktop/hub.ts';
+import { Hub, type KnownDeck } from '../src/desktop/hub.ts';
+import { parseRegistry } from '../src/desktop/region.ts';
 import { startServer } from '../src/desktop/server.ts';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'datum-'));
@@ -92,8 +93,144 @@ test('hub relays live cells from Excel and saved files to PowerPoint', async () 
   // "Send to PowerPoint" goes to the window used last.
   hub.connect('p2', 'powerpoint', '', () => undefined);
   hub.active('p1');
-  assert.ok(hub.send({ type: 'bar', categories: ['a'], series: [{ name: 's', values: [1] }] }));
+  assert.equal(hub.send({ type: 'bar', categories: ['a'], series: [{ name: 's', values: [1] }] }), 'sent');
   assert.equal(pp.at(-1)?.type, 'insert');
+
+  // Excel reports where the cells are, so PowerPoint can show it.
+  hub.data('x1', [{ key: 'name:datum_c_1', table: [['', '2024'], ['EU', 7]], address: 'Data!A1:B2' }]);
+  assert.equal((pp.at(-1) as { address?: string }).address, 'Data!A1:B2');
+  hub.close();
+});
+
+test('a chart sent before PowerPoint opens waits for it', () => {
+  const hub = new Hub();
+  const spec = { type: 'bar' as const, categories: ['a'], series: [{ name: 's', values: [1] }] };
+  assert.equal(hub.send(spec), 'queued');
+  const pp: DesktopEvent[] = [];
+  hub.connect('p1', 'powerpoint', '', (e) => pp.push(e));
+  assert.deepEqual(pp, [{ type: 'insert', spec }]);
+  // Delivered once.
+  hub.connect('p2', 'powerpoint', '', (e) => pp.push(e));
+  assert.equal(pp.length, 1);
+  hub.close();
+});
+
+test('one workbook feeds every deck that links to it', () => {
+  const dir = tmp();
+  const file = join(dir, 'Sales.xlsx');
+  writeFileSync(file, book([['', '2024'], ['EU', 1]]));
+  const hub = new Hub();
+  const a: DesktopEvent[] = [];
+  const b: DesktopEvent[] = [];
+  hub.connect('p1', 'powerpoint', join(dir, 'Board.pptx'), (e) => a.push(e));
+  hub.connect('p2', 'powerpoint', join(dir, 'Team.pptx'), (e) => b.push(e));
+  hub.interest('p1', [{ source: 'Sales.xlsx', name: 'DATUM_c_1' }]);
+  hub.interest('p2', [{ source: 'Sales.xlsx', name: 'DATUM_c_1' }]);
+  const xl: DesktopEvent[] = [];
+  hub.connect('x1', 'excel', file, (e) => xl.push(e));
+  // Excel is asked for the cells once, however many decks use them.
+  assert.equal((xl.at(-1) as { cells: unknown[] }).cells.length, 1);
+  hub.data('x1', [{ key: 'name:datum_c_1', table: [['', '2024'], ['EU', 9]] }]);
+  for (const deck of [a, b]) assert.deepEqual((deck.at(-1) as { table: unknown }).table, [['', '2024'], ['EU', 9]]);
+  // A deck that closes stops getting data; the other keeps it.
+  hub.disconnect('p2');
+  hub.data('x1', [{ key: 'name:datum_c_1', table: [['', '2024'], ['EU', 10]] }]);
+  assert.deepEqual((a.at(-1) as { table: unknown }).table, [['', '2024'], ['EU', 10]]);
+  assert.deepEqual((b.at(-1) as { table: unknown }).table, [['', '2024'], ['EU', 9]]);
+  hub.close();
+});
+
+test('Excel lists the presentations its cells feed, open or not, across restarts', () => {
+  const dir = tmp();
+  const file = join(dir, 'Sales.xlsx');
+  let saved: KnownDeck[] = [];
+  const memory = { read: () => saved, write: (d: KnownDeck[]) => (saved = structuredClone(d)) };
+  const hub = new Hub(() => {}, memory);
+  const deck = join(dir, 'Board.pptx');
+  hub.connect('p1', 'powerpoint', deck, () => {});
+  hub.interest('p1', [
+    { source: 'Sales.xlsx', name: 'DATUM_c_1', chart: { id: 'c_1', title: 'Revenue', slide: 3 } },
+    { source: 'Other.xlsx', name: 'DATUM_c_2' },
+  ]);
+  const listed = hub.connections(file);
+  assert.equal(listed.length, 1);
+  assert.deepEqual({ ...listed[0], seen: undefined }, { deck, open: true, seen: undefined, name: 'DATUM_c_1', sheet: undefined, range: undefined, chart: { id: 'c_1', title: 'Revenue', slide: 3 } });
+  hub.disconnect('p1');
+  assert.equal(hub.connections(file)[0].open, false, 'still listed once the presentation is closed');
+  hub.close();
+  // DATUM Desktop restarted: the list is read back.
+  const again = new Hub(() => {}, memory);
+  assert.equal(again.connections(file)[0].chart?.title, 'Revenue');
+  // The presentation no longer links anything: it leaves the list.
+  again.connect('p1', 'powerpoint', deck, () => {});
+  again.interest('p1', []);
+  assert.deepEqual(again.connections(file), []);
+  assert.deepEqual(saved, []);
+  again.close();
+});
+
+test("the computer's number format is read from the Windows region settings", () => {
+  const out = [
+    'HKEY_CURRENT_USER\\Control Panel\\International',
+    '    LocaleName    REG_SZ    de-DE',
+    '    sDecimal    REG_SZ    ,',
+    '    sThousand    REG_SZ    .',
+    '',
+  ].join('\r\n');
+  assert.deepEqual(parseRegistry(out), { locale: 'de-DE', decimal: ',', thousands: '.' });
+  // French: a no-break space groups thousands; it arrives garbled.
+  assert.equal(parseRegistry('    sThousand    REG_SZ    ÿ\r\n').thousands, ' ');
+  assert.deepEqual(parseRegistry(''), {});
+});
+
+test('agent requests go to the right presentation and come back', async () => {
+  const dir = tmp();
+  const hub = new Hub();
+  const got: Record<string, DesktopEvent[]> = { p1: [], p2: [] };
+  hub.connect('p1', 'powerpoint', join(dir, 'Board.pptx'), (e) => got.p1.push(e));
+  hub.connect('p2', 'powerpoint', 'https://d.docs.live.net/abc/Team%20deck.pptx', (e) => got.p2.push(e));
+  hub.active('p1');
+  assert.deepEqual(hub.decks().map((d) => [d.doc.split(/[\\/]/).pop(), d.current]), [['Board.pptx', true], ['Team%20deck.pptx', false]]);
+  const request = (k: string) => got[k].at(-1) as Extract<DesktopEvent, { type: 'agent' }>;
+
+  // No deck: the window used last. The answer comes from the pane that was asked, only.
+  const list = hub.agent('list', {});
+  assert.equal(request('p1').op, 'list');
+  hub.reply('p2', request('p1').id, ['wrong']);
+  hub.reply('p1', request('p1').id, ['c1']);
+  assert.deepEqual(await list, ['c1']);
+
+  // By path, or by file name (OneDrive URLs too); errors come back as errors.
+  const get = hub.agent('get', { id: 'x' }, 'Team deck.pptx');
+  hub.reply('p2', request('p2').id, undefined, 'No chart with id "x"');
+  await assert.rejects(get, /No chart with id/);
+  await assert.rejects(hub.agent('list', {}, join(dir, 'Missing.pptx')), /not open in PowerPoint/);
+  await assert.rejects(hub.agent('format-disk', {}), /Unknown operation/);
+
+  // A presentation closed while working on a request.
+  const show = hub.agent('show', { id: 'c1' }, join(dir, 'Board.pptx'));
+  hub.disconnect('p1');
+  await assert.rejects(show, /closed the presentation/);
+  hub.close();
+});
+
+test('hub puts chart data into a workbook once it is open in Excel', () => {
+  const dir = tmp();
+  const file = join(dir, 'Deck data.xlsx');
+  const hub = new Hub();
+  const xl: DesktopEvent[] = [];
+  const table = [[null, '2024'], ['EU', 1]];
+  // Not open yet: the data waits (a second request for the same name replaces the first).
+  assert.equal(hub.place(file, 'DATUM_c_2', [[null, 'old']]), false);
+  assert.equal(hub.place(file, 'DATUM_c_2', table, 'Revenue'), false);
+  hub.connect('x1', 'excel', file, (e) => xl.push(e));
+  assert.deepEqual(
+    xl.filter((e) => e.type === 'place'),
+    [{ type: 'place', name: 'DATUM_c_2', table, title: 'Revenue' }],
+  );
+  // Open: straight to Excel.
+  assert.equal(hub.place(file, 'DATUM_c_3', table), true);
+  assert.equal((xl.at(-1) as { name: string }).name, 'DATUM_c_3');
   hub.close();
 });
 
@@ -140,7 +277,9 @@ test('server serves the pane and only answers its own pages', async () => {
     assert.equal((await call(port, '/api/status', { headers: { origin: 'https://evil.example' } })).status, 403);
     assert.equal((await call(port, '/api/status', { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403);
     assert.equal((await call(port, '/api/send', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: {} })).status, 415);
-    assert.equal((await call(port, '/api/send', { method: 'POST', body: { spec: { type: 'bar' } } })).status, 409);
+    // No PowerPoint yet: the chart waits for it.
+    const queued = await call(port, '/api/send', { method: 'POST', body: { spec: { type: 'bar' } } });
+    assert.deepEqual(JSON.parse(queued.body), { ok: true, queued: true });
 
     // Export writes next to the deck without overwriting, and opens the file.
     const deck = join(root, 'deck.pptx');
@@ -149,10 +288,51 @@ test('server serves the pane and only answers its own pages', async () => {
     assert.equal(first.path, join(root, 'Sales.xlsx'));
     assert.equal(second.path, join(root, 'Sales (2).xlsx'));
     assert.deepEqual(opened, [first.path]);
+    // Theme files keep their extension; anything else is saved as a workbook.
+    const theme = JSON.parse((await call(port, '/api/export', { method: 'POST', body: { doc: deck, name: 'Acme.json', data: 'e30=' } })).body);
+    assert.equal(theme.path, join(root, 'Acme.json'));
+    const other = JSON.parse((await call(port, '/api/export', { method: 'POST', body: { doc: deck, name: 'run.exe', data: 'eA==' } })).body);
+    assert.equal(other.path, join(root, 'run.exe.xlsx'));
     // Only spreadsheets can be opened.
     assert.equal((await call(port, '/api/open', { method: 'POST', body: { source: 'taskpane.html', doc: join(root, 'x.pptx') } })).status, 404);
   } finally {
     await server.close();
+  }
+});
+
+test('agents need the key and are never web pages', async () => {
+  const root = tmp();
+  const port = 43000 + Math.floor(Math.random() * 2000);
+  const server = await startServer({ port, root, tls: createCert(), version: '1', agentKey: 'k'.repeat(64) });
+  const agent = (headers: Record<string, string>) => call(port, '/api/agent', { method: 'POST', headers, body: { op: 'decks' } });
+  try {
+    const key = { authorization: `Bearer ${'k'.repeat(64)}` };
+    assert.equal((await agent({})).status, 403);
+    assert.equal((await agent({ authorization: 'Bearer nope' })).status, 403);
+    assert.equal((await agent({ ...key, origin: `https://localhost:${port}` })).status, 403);
+    assert.equal((await agent({ ...key, 'sec-fetch-site': 'same-origin' })).status, 403);
+    const ok = await agent(key);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(JSON.parse(ok.body), { result: [] });
+    // Nothing open in PowerPoint: the agent is told so.
+    const list = await call(port, '/api/agent', { method: 'POST', headers: key, body: { op: 'list' } });
+    assert.equal(list.status, 404);
+    assert.match(JSON.parse(list.body).error, /No presentation is open/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('without the Microsoft Store version of Office there is nothing to register there', async () => {
+  const { storeOffice } = await import('../src/desktop/office-store.ts');
+  const saved = process.env.LOCALAPPDATA;
+  process.env.LOCALAPPDATA = tmp();
+  try {
+    const dir = join(process.env.LOCALAPPDATA, 'DATUM');
+    assert.equal(await storeOffice({ action: 'add', value: 'HKCU\\Software\\Test\\x', manifest: 'C:\\m.xml', dir }), null);
+  } finally {
+    if (saved === undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA = saved;
   }
 });
 
@@ -166,4 +346,51 @@ test('status names each problem with its fix', async () => {
   const text = checklist({ ...s, next: 'Restart Office.' });
   assert.ok(text.startsWith('  FIX   DATUM Desktop is not running'));
   assert.ok(text.endsWith('\n\nRestart Office.'));
+});
+
+test('server copies charts for Ctrl+V and refuses bad names', async () => {
+  const root = tmp();
+  const port = 45000 + Math.floor(Math.random() * 2000);
+  const copied: unknown[] = [];
+  const server = await startServer({ port, root, tls: createCert(), version: '1', copy: async (spec, theme) => void copied.push([spec.id, theme]) });
+  try {
+    const ok = await call(port, '/api/copy', { method: 'POST', body: { spec: { id: 'c_1', type: 'bar' }, theme: { palette: ['#000000'] } } });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(copied, [['c_1', { palette: ['#000000'] }]]);
+    assert.equal((await call(port, '/api/copy', { method: 'POST', body: {} })).status, 400);
+    // Not open in Excel: nothing written, and the caller learns it.
+    assert.deepEqual(JSON.parse((await call(port, '/api/write', { method: 'POST', body: { source: 'x.xlsx', name: 'DATUM_c_1', table: [] } })).body), { written: false });
+    assert.equal((await call(port, '/api/write', { method: 'POST', body: { source: 'x.xlsx', name: 'Sheet1!A1', table: [] } })).status, 400);
+    assert.equal((await call(port, '/api/unlink', { method: 'POST', body: { source: 'x.xlsx', name: '../x' } })).status, 400);
+    assert.equal((await call(port, '/api/unlink', { method: 'POST', body: { source: 'x.xlsx', name: 'DATUM_c_1' } })).status, 200);
+  } finally {
+    await server.close();
+  }
+});
+
+test('server selects shapes inside a chart for the pane', async () => {
+  const root = tmp();
+  const port = 45000 + Math.floor(Math.random() * 2000);
+  const asked: unknown[] = [];
+  const server = await startServer({
+    port,
+    root,
+    tls: createCert(),
+    version: '1',
+    select: async (req) => {
+      if (req.chart === 'gone') throw new Error('The chart is not on this slide.');
+      asked.push(req);
+    },
+  });
+  try {
+    const body = { doc: 'C:\deck.pptx', slide: '256#1', chart: 'c_1', names: ['Sales A', 'Sales B'] };
+    assert.equal((await call(port, '/api/select', { method: 'POST', body })).status, 200);
+    assert.deepEqual(asked, [body]);
+    // PowerPoint refused: the pane hears why.
+    const refused = await call(port, '/api/select', { method: 'POST', body: { ...body, chart: 'gone' } });
+    assert.ok(refused.status >= 400);
+    assert.match(JSON.parse(refused.body).error, /not on this slide/);
+  } finally {
+    await server.close();
+  }
 });

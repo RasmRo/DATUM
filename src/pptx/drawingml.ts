@@ -120,7 +120,7 @@ function shapeXml(n: Node, id: number, font: string): string {
       return sp(id, `Oval ${id}`, `${xfrm(n)}<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>${fill(n.fill)}${ln(n.stroke)}`);
     case 'line': {
       const flip = `${n.x2 < n.x1 ? ' flipH="1"' : ''}${n.y2 < n.y1 ? ' flipV="1"' : ''}`;
-      const ends = `${n.dash ? '<a:prstDash val="dash"/>' : ''}${n.start === 'arrow' ? '<a:headEnd type="triangle" w="med" len="med"/>' : ''}${n.end === 'arrow' ? '<a:tailEnd type="triangle" w="med" len="med"/>' : ''}`;
+      const ends = `${n.dash === 'dot' ? '<a:prstDash val="sysDot"/>' : n.dash ? '<a:prstDash val="dash"/>' : ''}${n.start === 'arrow' ? '<a:headEnd type="triangle" w="med" len="med"/>' : ''}${n.end === 'arrow' ? '<a:tailEnd type="triangle" w="med" len="med"/>' : ''}`;
       return (
         `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="Connector ${id}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>` +
         `<p:spPr>${xfrm(box(n), flip)}<a:prstGeom prst="line"><a:avLst/></a:prstGeom>${ln(n.stroke, n.width, ends)}</p:spPr></p:cxnSp>`
@@ -135,7 +135,8 @@ function shapeXml(n: Node, id: number, font: string): string {
       const geom =
         `<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/>` +
         `<a:pathLst><a:path w="${w}" h="${h}"${n.closed ? '' : ' fill="none"'}>${d}</a:path></a:pathLst></a:custGeom>`;
-      return sp(id, `Freeform ${id}`, `${xfrm(b)}${geom}${fill(n.closed ? n.fill : undefined)}${ln(n.stroke, n.width, '<a:round/>')}`);
+      const dash = n.dash === 'dot' ? '<a:prstDash val="sysDot"/>' : n.dash ? '<a:prstDash val="dash"/>' : '';
+      return sp(id, `Freeform ${id}`, `${xfrm(b)}${geom}${fill(n.closed ? n.fill : undefined)}${ln(n.stroke, n.width, `${dash}<a:round/>`)}`);
     }
     case 'text': {
       const pad = e(n.fill ? n.size * 0.5 : n.size * 0.2);

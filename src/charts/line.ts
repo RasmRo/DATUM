@@ -2,8 +2,8 @@
  * Line charts and stacked / 100% area charts.
  */
 import { contrastText } from '../core/theme.ts';
-import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, type Scale, valueScale } from './axes.ts';
-import { type Box, type Ctx, fmt, label, legend, pct, pointColor, seriesColors } from './common.ts';
+import { baseline, categoryLabels, categorySpace, decorations, decorationSpace, type Level, type Scale, secondaryScale, valueScale } from './axes.ts';
+import { type Box, type Ctx, label, labelsShow, legend, pointColor, seriesColors, seriesNames, seriesNamesWidth, shareOf, valueText } from './common.ts';
 
 const num = (v: unknown) => (typeof v === 'number' ? v : 0);
 
@@ -30,14 +30,22 @@ export function layoutLine(ctx: Ctx, area: Box): void {
       cum.push(cats.map((_, i) => (j ? cum[j - 1][i] : 0) + num(s.values[i]) / (percent && sums[i] ? sums[i] : 1))),
     );
   }
-  const vals = isArea ? cum.flat() : series.flatMap((s) => s.values.filter((v): v is number => typeof v === 'number'));
+  // Lines on the secondary axis have a scale of their own.
+  const second = (j: number) => !isArea && series[j].axis === 'secondary';
+  const numbers = (keep: (j: number) => boolean) => series.flatMap((s, j) => (keep(j) ? s.values.filter((v): v is number => typeof v === 'number') : []));
+  const vals = isArea ? cum.flat() : numbers((j) => !second(j));
   const [min, max] = percent ? [0, 1] : [Math.min(0, ...vals), Math.max(0, ...vals)];
 
   const plot = legend(ctx, area, series.map((s, i) => ({ name: s.name, color: colors[i] })));
+  const namesW = seriesNamesWidth(ctx, series.map((s) => s.name));
+  const namesX = plot.x + plot.w - namesW + fs * 0.4;
+  plot.w -= namesW;
   const top = decorationSpace(ctx) + fs * 1.6;
   plot.y += top;
   plot.h -= top + categorySpace(ctx, plot.w / cats.length);
+  const y2 = secondaryScale(ctx, plot, numbers(second));
   const y = valueScale(ctx, plot, min, max, percent);
+  const yOf = (j: number) => (y2 && second(j) ? y2 : y);
   const band = plot.w / cats.length;
   const xs = cats.map((_, i) => plot.x + band * (i + 0.5));
 
@@ -51,24 +59,39 @@ export function layoutLine(ctx: Ctx, area: Box): void {
         const v = s.values[i];
         const h = y(j ? cum[j - 1][i] : 0) - y(cum[j][i]);
         if (typeof v !== 'number' || h < fs * 1.3) return;
-        const text = percent && spec.labels?.percent !== false ? pct(ctx, v / (sums[i] || 1)) : fmt(ctx, v);
+        const text = valueText(ctx, v, sums[i] ? v / sums[i] : null, labelsShow(spec));
         // Edge labels align inwards so they stay on their area.
         const align = i === 0 ? 'l' : i === xs.length - 1 ? 'r' : 'c';
         const nudge = align === 'l' ? fs * 0.2 : align === 'r' ? -fs * 0.2 : 0;
-        label(ctx, text, x + nudge, y(cum[j][i]) + h / 2, { align, color: contrastText(colors[j], theme.font.color) });
+        label(ctx, text, x + nudge, y(cum[j][i]) + h / 2, { align, color: contrastText(colors[j], theme.font.color), role: 'label', ref: { s: j, p: i } });
       });
     });
   } else {
-    series.forEach((_, j) => drawLine(ctx, j, xs, y, colors[j]));
+    series.forEach((_, j) => drawLine(ctx, j, xs, yOf(j), colors[j]));
   }
 
   baseline(ctx, plot.x, plot.x + plot.w, y(Math.max(y.min, Math.min(0, y.max))));
   categoryLabels(ctx, xs, band, plot.y + plot.h + fs * 0.4);
 
+  // Where each point (or area edge) is, for step arrows and series names.
+  const levelOf = (i: number, j = 0): Level | null => {
+    if (isArea) return cum[j] ? { x: xs[i], y: y(cum[j][i]), value: cum[j][i], half: 0, mid: (y(cum[j][i]) + y(j ? cum[j - 1][i] : 0)) / 2 } : null;
+    const v = series[j]?.values[i];
+    return typeof v === 'number' ? { x: xs[i], y: yOf(j)(v), value: v, half: theme.chart.marker / 2 + 1 } : null;
+  };
+  if (namesW) {
+    const named = series.flatMap((s, j) => {
+      const at = isArea ? cats.length - 1 : s.values.map((v, i) => (typeof v === 'number' ? i : -1)).filter((i) => i >= 0).pop();
+      const l = at === undefined ? null : levelOf(at, j);
+      return l ? [{ s: j, name: s.name, color: colors[j], y: l.mid ?? l.y }] : [];
+    });
+    seriesNames(ctx, namesX, named, plot.y, plot.y + plot.h);
+  }
+
   const ref = isArea && !percent ? sums : series[0].values.map(num);
   const lift = !isArea && spec.labels?.values ? fs * 1.5 : 0;
   const tops = xs.map((_, i) => y(isArea ? cum[cum.length - 1][i] : Math.max(...series.map((s) => num(s.values[i])))) - lift);
-  decorations(ctx, plot, xs, tops, ref, y);
+  decorations(ctx, plot, xs, tops, ref, y, (i, j) => levelOf(i, j ?? (isArea ? series.length - 1 : 0)));
 }
 
 /**
@@ -87,10 +110,14 @@ export function drawLine(ctx: Ctx, j: number, xs: number[], y: Scale, color: str
   const { spec, theme, fs } = ctx;
   const values = spec.series![j].values;
   const markers = spec.markers !== false && theme.chart.marker > 0;
+  // The series' own line (a dashed forecast), else the theme's.
+  const ls = spec.series![j].lineStyle;
+  const width = ls?.width ?? theme.chart.lineWidth;
+  const dash = ls?.dash === 'dot' ? 'dot' : ls?.dash === 'dash' ? true : undefined;
   // Split at nulls so gaps stay visible.
   let run: Array<[number, number]> = [];
   const flush = () => {
-    if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: color, width: theme.chart.lineWidth, ref: { s: j, p: -1 } });
+    if (run.length > 1) ctx.nodes.push({ kind: 'path', points: run, closed: false, stroke: color, width, ...(dash && { dash }), ref: { s: j, p: -1 } });
     run = [];
   };
   values.forEach((v, i) => (typeof v === 'number' ? run.push([xs[i], y(v)]) : flush()));
@@ -101,6 +128,6 @@ export function drawLine(ctx: Ctx, j: number, xs: number[], y: Scale, color: str
     if (markers) ctx.nodes.push({ kind: 'ellipse', x: xs[i] - m / 2, y: y(v) - m / 2, w: m, h: m, fill: pointColor(ctx, j, i, color), ref: { s: j, p: i } });
     if (!spec.labels?.values) return;
     const bubble = overBars ? { fill: theme.colors.background, size: fs * 0.9 } : {};
-    label(ctx, fmt(ctx, v), xs[i], y(v) - (markers ? m / 2 : 1) - fs * 0.15, { valign: 'b', ...bubble });
+    label(ctx, valueText(ctx, v, shareOf(spec, j, i), labelsShow(spec)), xs[i], y(v) - (markers ? m / 2 : 1) - fs * 0.15, { valign: 'b', ...bubble, role: 'label', ref: { s: j, p: i } });
   });
 }

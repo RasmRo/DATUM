@@ -91,6 +91,25 @@ export function stepper(value: number, onSet: (v: number) => void): HTMLElement 
 }
 
 /**
+ * A number with − and + buttons, e.g. a line width.
+ *
+ * Args:
+ *   value: Current value.
+ *   step: Change per click.
+ *   min: Smallest value.
+ *   max: Largest value.
+ *   unit: Shown after the value, e.g. ` pt`.
+ *   onSet: Receives the new value.
+ *   title: Tooltip.
+ */
+export function nudge(value: number, step: number, min: number, max: number, unit: string, onSet: (v: number) => void, title = ''): HTMLElement {
+  const round = (v: number) => Math.round(v * 100) / 100;
+  const minus = button('−', () => onSet(round(Math.max(min, value - step))), 'ghost icon', 'Less');
+  const plus = button('+', () => onSet(round(Math.min(max, value + step))), 'ghost icon', 'More');
+  return h('div', { class: 'stepper', title }, minus, h('span', {}, `${round(value)}${unit}`), plus);
+}
+
+/**
  * Colour picker: theme palette dots plus a custom colour.
  *
  * Args:
@@ -152,4 +171,29 @@ export function ago(iso: string | undefined): string {
 /** Capitalises the first letter. */
 export function cap(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/**
+ * Asks a question over the pane (the pane's own dialog: Office dialogs are
+ * separate windows).
+ *
+ * Args:
+ *   title: The question.
+ *   text: More about it.
+ *   choices: Buttons, the first one the default; each closes the dialog.
+ */
+export function ask(title: string, text: string, choices: Array<{ label: string; cls?: string; run: () => void }>): void {
+  document.querySelector('.modal')?.remove();
+  const close = () => back.remove();
+  const buttons = choices.map((c) => button(c.label, () => (close(), c.run()), c.cls ?? 'ghost'));
+  const box = h('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('h3', {}, title), h('p', {}, text), h('div', { class: 'row end' }, ...buttons));
+  const back = h('div', { class: 'modal' }, box);
+  back.addEventListener('click', (e) => {
+    if (e.target === back) close();
+  });
+  back.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close();
+  });
+  document.body.append(back);
+  buttons[0]?.focus();
 }
