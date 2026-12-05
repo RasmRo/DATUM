@@ -35,12 +35,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/addin/datum-desktop.zip --verify-tag --generate-notes --title "DATUM $GITHUB_REF_NAME"
-      # List this version in the official MCP registry (io.github.aqentra-ai/datum), signed in
-      # through GitHub's OIDC token. A registry hiccup doesn't fail the release.
-      - name: MCP registry
-        continue-on-error: true
-        run: |
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
-          node -e "const f=require('fs'),v=require('./package.json').version,s=JSON.parse(f.readFileSync('server.json','utf8'));s.version=v;s.packages[0].version=v;f.writeFileSync('server.json',JSON.stringify(s,null,2)+'\n')"
-          ./mcp-publisher login github-oidc
-          ./mcp-publisher publish

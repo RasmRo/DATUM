@@ -1,0 +1,35 @@
+# Lists the released version in the official MCP registry (io.github.aqentra-ai/datum), signed in
+# through GitHub's OIDC token. Runs after a successful release, or by hand for the current version.
+# The registry checks that the npm version exists, so this waits until npm serves it.
+name: MCP registry
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Wait for the version on npm
+        run: |
+          v=$(node -p "require('./package.json').version")
+          for i in $(seq 1 60); do
+            [ "$(npm view @aqentra/datum@$v version 2>/dev/null)" = "$v" ] && exit 0
+            sleep 10
+          done
+          echo "@aqentra/datum@$v is not on npm" >&2; exit 1
+      - name: Publish
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          node -e "const f=require('fs'),v=require('./package.json').version,s=JSON.parse(f.readFileSync('server.json','utf8'));s.version=v;s.packages[0].version=v;f.writeFileSync('server.json',JSON.stringify(s,null,2)+'\n')"
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
