@@ -14,7 +14,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
-const REPO = process.env.GITHUB_REPOSITORY ?? 'RasmRo/DATUM';
+const REPO = process.env.GITHUB_REPOSITORY ?? 'aqentra-ai/DATUM';
 const PACKAGE = '@aqentra/datum';
 const HEADER = 'date,installer_downloads_total,installer_downloads_latest,npm_downloads_day,stars,views_day,clones_day';
 

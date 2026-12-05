@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.aqentra-ai/datum",
+  "title": "DATUM",
+  "description": "Data-driven PowerPoint charts (waterfall, Mekko, Gantt, ...) linked to Excel, edited by agents.",
+  "repository": {
+    "url": "https://github.com/aqentra-ai/DATUM",
+    "source": "github"
+  },
+  "websiteUrl": "https://datum.aqentra.ai/",
+  "version": "0.1.4",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@aqentra/datum",
+      "version": "0.1.4",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

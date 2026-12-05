@@ -61,7 +61,7 @@ Install DATUM Desktop for your user account (no admin rights):
 | **Windows** (PowerShell) | `irm https://datum.aqentra.ai/install.ps1 \| iex` |
 | **Mac** (Terminal) | `curl -fsSL https://datum.aqentra.ai/install.sh \| bash` |
 
-Or download [`datum-desktop.zip`](https://github.com/RasmRo/DATUM/releases/latest/download/datum-desktop.zip), unzip it and run `install.cmd` (Windows) or `bash install.sh` (Mac). The installer:
+Or download [`datum-desktop.zip`](https://github.com/aqentra-ai/DATUM/releases/latest/download/datum-desktop.zip), unzip it and run `install.cmd` (Windows) or `bash install.sh` (Mac). The installer:
 
 1. copies DATUM and a private Node.js (checked against nodejs.org's SHA-256 list) to `%LOCALAPPDATA%\DATUM` or `~/Library/Application Support/DATUM`;
 2. creates a certificate for `https://localhost` and asks you to trust it (one confirmation dialog);

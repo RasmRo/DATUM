@@ -53,6 +53,14 @@ function copyStatic() {
   iconsDone = true;
   cpSync(opt.theme, `${out}/theme.json`);
   for (const f of ['index.html', 'manifest.xml']) writeFileSync(`${out}/${f}`, render(readFileSync(`src/addin/${f}`, 'utf8')));
+  // For search engines: the install page is the site's one page.
+  writeFileSync(`${out}/robots.txt`, `User-agent: *
+Allow: /
+Sitemap: ${base}sitemap.xml
+`);
+  writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${base}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod></url></urlset>
+`);
 }
 
 /** Fills in where the add-in is hosted and the version. */

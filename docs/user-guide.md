@@ -27,7 +27,7 @@ DATUM has two parts: the **DATUM add-in** inside PowerPoint and Excel, and **DAT
    irm https://datum.aqentra.ai/install.ps1 | iex
    ```
 
-   Or download [datum-desktop.zip](https://github.com/RasmRo/DATUM/releases/latest/download/datum-desktop.zip), unzip it and double-click **install.cmd**. If Windows warns about an unknown publisher, click **More info › Run anyway**.
+   Or download [datum-desktop.zip](https://github.com/aqentra-ai/DATUM/releases/latest/download/datum-desktop.zip), unzip it and double-click **install.cmd**. If Windows warns about an unknown publisher, click **More info › Run anyway**.
 2. Windows asks whether to install a certificate for *DATUM Desktop localhost*. Click **Yes**: Office uses it to open DATUM from your own computer.
 3. The installer ends with a checklist. Every line should start with **OK**; a line marked **FIX** says what to do.
 4. Restart PowerPoint and Excel. DATUM has its own **DATUM** tab: next to **Home** in PowerPoint, at the end of the ribbon in Excel. If it isn't there, choose **Home › Add-ins** and pick **DATUM** under *Developer Add-ins* (once per app).

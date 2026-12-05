@@ -17,7 +17,7 @@
   <Description DefaultValue="Data-driven charts for PowerPoint: stacked, waterfall, Mekko, pie, Gantt and more, linked to Excel and styled with corporate themes."/>
   <IconUrl DefaultValue="{BASE}assets/icon-32.png"/>
   <HighResolutionIconUrl DefaultValue="{BASE}assets/icon-64.png"/>
-  <SupportUrl DefaultValue="https://github.com/RasmRo/DATUM"/>
+  <SupportUrl DefaultValue="https://github.com/aqentra-ai/DATUM"/>
   <!-- PowerPoint draws the charts; Excel hands linked data over. App-specific
        API versions are checked at runtime (PowerPointApi 1.8, ExcelApi 1.7),
        because a manifest-level requirement would hide the add-in in one of

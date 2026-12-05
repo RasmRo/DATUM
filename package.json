@@ -1,13 +1,17 @@
 {
   "name": "@aqentra/datum",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Open-source, agent-friendly charts for PowerPoint: data-driven columns, waterfalls, Mekko and Gantt as native shapes, linked to Excel, with corporate themes and an MCP server.",
   "license": "Apache-2.0",
+  "author": {
+    "name": "Aqentra AI",
+    "url": "https://aqentra.ai/"
+  },
   "homepage": "https://datum.aqentra.ai/",
   "bugs": {
-    "url": "https://github.com/RasmRo/DATUM/issues"
+    "url": "https://github.com/aqentra-ai/DATUM/issues"
   },
-  "mcpName": "io.github.RasmRo/datum",
+  "mcpName": "io.github.aqentra-ai/datum",
   "type": "module",
   "bin": {
     "datum": "dist/cli.js"
@@ -31,7 +35,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/RasmRo/DATUM.git"
+    "url": "git+https://github.com/aqentra-ai/DATUM.git"
   },
   "keywords": [
     "powerpoint",
@@ -40,7 +44,16 @@
     "excel",
     "office-addin",
     "mcp",
-    "agents"
+    "agents",
+    "mcp-server",
+    "pptx",
+    "waterfall-chart",
+    "mekko",
+    "gantt",
+    "consulting",
+    "ai-agents",
+    "copilot",
+    "claude"
   ],
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",

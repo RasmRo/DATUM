@@ -106,7 +106,7 @@ export function placeView(p: Pane, note = ''): HTMLElement {
 }
 
 /** The user guide. */
-export const HELP = 'https://github.com/RasmRo/DATUM/blob/main/docs/user-guide.md';
+export const HELP = 'https://github.com/aqentra-ai/DATUM/blob/main/docs/user-guide.md';
 
 /** The help link. */
 export function helpLink(): HTMLElement {
